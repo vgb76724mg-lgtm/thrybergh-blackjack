@@ -12,6 +12,7 @@ export const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q
 export const DEFAULT_SETTINGS = {
   startingCards: 7,
   botCount: 2,
+  botTurnMs: 5000, // v25: default 5s between opponent/bot turns (Gavin, 26 Dec 2026)
   lastCardPenalty: true,
   tvOnly: false,
   turnSeconds: 30,
@@ -79,6 +80,7 @@ export function clampSettings(s = {}, base = DEFAULT_SETTINGS) {
   if ("turnSeconds" in s) out.turnSeconds = int(s.turnSeconds, 10, 120, base.turnSeconds);
   if ("lastCardPenalty" in s) out.lastCardPenalty = !!s.lastCardPenalty;
   if ("tvOnly" in s) out.tvOnly = !!s.tvOnly;
+  if ("botTurnMs" in s) out.botTurnMs = int(s.botTurnMs, 1500, 8000, base.botTurnMs || 5000);
   if ("entryStake" in s) out.entryStake = cleanStake(s.entryStake, cleanStake(base.entryStake));
   out.entryStake = cleanStake(out.entryStake);
   return out;

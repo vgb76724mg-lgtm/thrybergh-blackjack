@@ -139,15 +139,18 @@ function noteStakeRaise(n) {
   $("tvPinIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); unlock(); } });
   on("tvOwnSave", () => {
     window.__ubjtvSaved = true;
-    sendTv({ type: "tvOwner", pin: tvPin || "4444", settings: { botCount: Number($("tvOwnBots").value), startingCards: Number($("tvOwnStart").value), lastCardPenalty: $("tvOwnLast").checked, entryStake: Number($("tvOwnStake").value) } });
+    sendTv({ type: "tvOwner", pin: tvPin || "4444", settings: { botCount: Number($("tvOwnBots").value), startingCards: Number($("tvOwnStart").value), lastCardPenalty: $("tvOwnLast").checked, entryStake: Number($("tvOwnStake").value), botTurnMs: Number($("tvOwnPace") ? $("tvOwnPace").value : 5000) } });
   });
-  window.__ubjtvHost = {
+  function paintTvPace() { const el = $("tvOwnPace"); if (el && $("tvOwnPaceVal")) $("tvOwnPaceVal").textContent = (Number(el.value) / 1000).toFixed(2).replace(/0$/, "") + "s"; }
+if ($("tvOwnPace")) $("tvOwnPace").addEventListener("input", paintTvPace);
+window.__ubjtvHost = {
     ownerOk(s) {
       $("tvPinRow").classList.add("hidden"); $("tvPinClose").classList.add("hidden");
       $("tvOwnerBody").classList.remove("hidden");
       $("tvPinErr").textContent = "";
       $("tvOwnBots").value = s.botCount; $("tvOwnStart").value = s.startingCards; $("tvOwnLast").checked = !!s.lastCardPenalty;
       $("tvOwnStake").value = String(s.entryStake || 500);
+      if ($("tvOwnPace")) { $("tvOwnPace").value = String(s.botTurnMs || 5000); paintTvPace(); }
     },
     ownerErr(msg) { $("tvPinErr").textContent = msg || "Wrong PIN"; },
     saved() { $("tvOwnNote").textContent = "Saved ✓"; },
@@ -166,4 +169,57 @@ function noteStakeRaise(n) {
       sb.disabled = lobby.phase === "play";
     },
   };
+})();
+
+// ---- Screen Wake Lock keep-awake (Gavin, 26 Dec 2026, JS47): phones / TV stop dimming mid-game ----
+// Requested on the first tap, re-requested when the page becomes visible again; silently ignored if unsupported.
+(function aoaKeepAwake() {
+  if (typeof window === "undefined" || window.__aoaKeepAwake) return;
+  let lock = null, pending = false, tapped = false;
+  const supported = () => { try { return "wakeLock" in navigator && typeof navigator.wakeLock.request === "function"; } catch { return false; } };
+  const request = () => {
+    if (!supported() || pending || document.visibilityState !== "visible" || (lock && !lock.released)) return;
+    pending = true;
+    try {
+      navigator.wakeLock.request("screen").then((l) => { pending = false; lock = l; l.addEventListener?.("release", () => { if (lock === l) lock = null; }); }, () => { pending = false; });
+    } catch { pending = false; }
+  };
+  const onTap = () => { tapped = true; request(); };
+  document.addEventListener("pointerdown", onTap, true);
+  document.addEventListener("touchend", onTap, true);
+  document.addEventListener("keydown", onTap, true);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && tapped) request(); });
+  window.__aoaKeepAwake = { request, held: () => !!(lock && !lock.released) };
+})();
+
+
+// ---- 1-tap ⛶ Fullscreen toggle (TV top bar), same as Neon Pub Quiz TV. Hidden when the browser can't do fullscreen. Credit: JS47 ----
+(function aoaTvFullscreen() {
+  const btn = document.getElementById("fsBtn");
+  if (!btn || btn.__aoaFsWired) return;
+  btn.__aoaFsWired = true;
+  const el = document.documentElement;
+  const supported = !!(el.requestFullscreen || el.webkitRequestFullscreen);
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  if (!supported) { btn.hidden = true; return; }
+  btn.hidden = false;
+  btn.classList.remove("hidden");
+  const paint = () => {
+    const on = !!fsEl();
+    btn.textContent = on ? "🗗 Exit fullscreen" : "⛶ Fullscreen";
+    btn.setAttribute("aria-label", on ? "Exit fullscreen" : "Fullscreen");
+    btn.title = on ? "Exit fullscreen" : "Fullscreen";
+    btn.setAttribute("aria-pressed", String(on));
+    btn.classList.toggle("on", on);
+  };
+  btn.addEventListener("click", () => {
+    try {
+      if (fsEl()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex) Promise.resolve(ex.call(document)).catch(() => {}); }
+      else { const rq = el.requestFullscreen || el.webkitRequestFullscreen; if (rq) Promise.resolve(rq.call(el)).catch(() => {});
+      }
+    } catch { /* ignore */ }
+  });
+  document.addEventListener("fullscreenchange", paint);
+  document.addEventListener("webkitfullscreenchange", paint);
+  paint();
 })();

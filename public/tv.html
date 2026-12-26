@@ -13,6 +13,7 @@
     <div class="tvMeta">
       <div id="tvPot" class="tvPot" data-testid="tv-pot">POT 0</div>
       <div id="tvStake" class="tvStake" data-testid="tv-stake">Buy-in: 500 chips each</div>
+      <button id="fsBtn" class="fsBtn" type="button" aria-label="Fullscreen" title="Fullscreen" data-testid="fullscreen-toggle" hidden>⛶ Fullscreen</button>
     </div>
   </header>
   <section class="tvBody">
@@ -58,6 +59,7 @@
         <label class="tvOwnRow"><span>🃏 Starting cards</span><input type="number" id="tvOwnStart" min="3" max="12"></label>
         <label class="tvOwnRow"><span>🚨 Last Card +2 penalty</span><input type="checkbox" id="tvOwnLast"></label>
         <label class="tvOwnRow"><span>🪙 Default buy-in</span><select id="tvOwnStake"><option value="100">100</option><option value="250">250</option><option value="500">500</option><option value="1000">1,000</option><option value="2500">2,500</option></select></label>
+        <label class="tvOwnRow"><span>⏱️ Opponent turn speed <b id="tvOwnPaceVal">5.0s</b></span><input type="range" id="tvOwnPace" min="1500" max="8000" step="250" value="5000" aria-label="Seconds between opponent turns" data-testid="tv-owner-pace"></label>
         <div class="tvOwnBtns"><button type="button" class="tvHb gold" id="tvOwnSave">SAVE</button><button type="button" class="tvHb" id="tvOwnClose">CLOSE</button></div>
         <div id="tvOwnNote" class="tvPinErr"></div>
       </div>

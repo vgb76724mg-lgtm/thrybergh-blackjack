@@ -86,6 +86,7 @@
       <div id="topCard" class="card" data-testid="top-card"></div>
     </div>
     <div id="flash" class="flash hidden"></div>
+    <div id="actionCallout" class="actionCallout hidden" role="status" aria-live="polite" data-testid="action-callout"></div>
   </div>
 
   <div id="status" class="status" data-testid="status">Get ready…</div>
@@ -99,6 +100,7 @@
 
   <div class="handTools">
     <button id="sortBtn" class="tool sort" type="button" data-testid="sort-btn">Sort: Suit ♠♥♦♣</button>
+    <button id="dropLeftBtn" class="tool dropLeft hidden" type="button" data-testid="drop-left" aria-label="Drop selected cards to the left">← Drop left</button>
     <div class="spacer"></div>
     <button id="moveL" class="tool move hidden" type="button" aria-label="Move selected card left" data-testid="move-left">◀</button>
     <button id="moveR" class="tool move hidden" type="button" aria-label="Move selected card right" data-testid="move-right">▶</button>
@@ -155,6 +157,7 @@
         <label class="row"><span>🤖 Bots in Quick Play</span><input type="number" id="ownBots" min="1" max="5"></label>
         <label class="row"><span>🃏 Starting cards</span><input type="number" id="ownStart" min="3" max="12"></label>
         <label class="row"><span>🚨 Last Card +2 penalty</span><input type="checkbox" id="ownLast"></label>
+        <label class="row"><span>⏱️ Opponent turn speed <b id="ownPaceVal">5.0s</b></span><input type="range" id="ownPace" min="1500" max="8000" step="250" value="5000" aria-label="Seconds between opponent turns" data-testid="owner-pace"></label>
         <label class="row"><span>🪙 Default buy-in (chips)</span><select id="ownStake" data-testid="owner-stake"><option value="100">100</option><option value="250">250</option><option value="500" selected>500</option><option value="1000">1,000</option><option value="2500">2,500</option></select></label>
         <button id="ownSave" class="smallbtn" type="button">SAVE</button>
         <div id="ownNote" class="note"></div>
@@ -167,6 +170,7 @@
 </div>
 
 <div id="toast" class="toast hidden"></div>
+<div id="penaltyNudge" class="penaltyNudge hidden" role="status" aria-live="polite" data-testid="penalty-nudge"></div>
 <script src="/js/aoaWelcome.js"></script>
 <script type="module" src="/js/play.js"></script>
 </body></html>

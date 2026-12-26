@@ -88,7 +88,13 @@ function scheduleBots(room) {
   const seat = room.players[idx];
   if (!seat) return;
   if (seat.isBot || !seat.connected) {
-    later(room, seat.isBot ? 1100 + Math.random() * 700 : 1500, () => {
+    // v25: default 5s between opponent/bot turns so each play lands cleanly and players can read who played what.
+    // Owner PIN dial "Opponent turn speed" (1.5s-8s) lives in room.settings.botTurnMs and applies from the next bot move.
+    // UBJ_BOT_TURN_MS is a fast override for automated tests only.
+    const testMs = Number(process.env.UBJ_BOT_TURN_MS);
+    const dialMs = Number(room.settings && room.settings.botTurnMs) || 5000;
+    const botMs = Number.isFinite(testMs) && testMs > 0 ? testMs : Math.max(1500, Math.min(8000, dialMs));
+    later(room, botMs, () => {
       if (room.game !== g || g.phase === "over") return;
       const i = g.phase === "suit" ? g.awaitingSuit : g.turn;
       if (i !== idx) return scheduleBots(room);

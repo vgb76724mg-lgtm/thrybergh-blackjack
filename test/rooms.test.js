@@ -36,7 +36,7 @@ function open() {
 
 let child;
 test.before(async () => {
-  child = spawn(process.execPath, ["server/index.js"], { cwd: ROOT, env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" });
+  child = spawn(process.execPath, ["server/index.js"], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), UBJ_BOT_TURN_MS: "150" }, stdio: "ignore" });
   for (let i = 0; i < 40; i++) {
     try { const r = await fetch("http://127.0.0.1:" + PORT + "/api/info"); if (r.ok) return; } catch {}
     await new Promise((r) => setTimeout(r, 100));

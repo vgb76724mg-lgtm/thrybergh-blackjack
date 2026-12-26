@@ -312,7 +312,11 @@ function syncOrder() {
   handOrder = handOrder.filter((id) => set.has(id));
   const fresh = !handOrder.length;
   const before = handOrder.length;
-  for (const id of ids) if (!handOrder.includes(id)) handOrder.push(id);
+  const added = [];
+  for (const id of ids) if (!handOrder.includes(id)) added.push(id);
+  // My order: newly picked-up cards land on the left (bottom-left) so they can be arranged straight away
+  if (sortMode === "custom" && !fresh) handOrder = added.concat(handOrder);
+  else for (const id of added) handOrder.push(id);
   if (sortMode !== "custom" && (fresh || handOrder.length !== before)) sortHand(sortMode);
   selected = selected.filter((id) => set.has(id));
 }
@@ -334,9 +338,134 @@ function updateSortBtn() {
 $("sortBtn").onclick = () => {
   knock(); SFX.tick();
   sortMode = sortMode === "suit" ? "rank" : "suit";
+  leftPack = false;
   try { localStorage.setItem("ubj.sort.v1", JSON.stringify(sortMode)); } catch {}
   sortHand(sortMode); updateSortBtn(); layoutHand();
 };
+
+
+// ---- v21: pickup-stack floating nudge + defence-card glistening sheen (Gavin, 26 Dec 2026) ----
+const DEFENCE_SHEEN_MS = 2500;
+const PENALTY_NUDGE_MS = 2000;
+let defenceSheenTimer = null;
+let defenceSheenKey = "";
+let defenceSheenOn = false;
+let penaltyNudgeTimer = null;
+function penaltyLive() {
+  return !!(game && game.phase === "play" && game.canPlay && game.pending && game.pending.count > 0);
+}
+function penaltyNudgeCopy() {
+  const n = game.pending.count;
+  if (game.pending.type === "black") return "Block with a Red Jack, stack a Black Jack, or Pick Up +" + n + "!";
+  return "Stack a 2 or Pick Up +" + n + "!";
+}
+function hidePenaltyNudge() {
+  if (penaltyNudgeTimer) { clearTimeout(penaltyNudgeTimer); penaltyNudgeTimer = null; }
+  const el = $("penaltyNudge");
+  if (el) { el.classList.add("hidden"); el.classList.remove("pop"); }
+}
+function showPenaltyNudge() {
+  if (!penaltyLive()) return;
+  let el = $("penaltyNudge");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "penaltyNudge";
+    el.className = "penaltyNudge hidden";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.dataset.testid = "penalty-nudge";
+    document.body.appendChild(el);
+  }
+  el.textContent = penaltyNudgeCopy();
+  // sit just above the PLAY bar, clear of the raised cards' corner pips where possible
+  const bar = $("status") || $("controls");
+  if (bar) {
+    const r = bar.getBoundingClientRect();
+    el.style.bottom = Math.round(Math.max(8, window.innerHeight - r.top + 8)) + "px";
+  }
+  el.classList.remove("hidden");
+  el.classList.remove("pop");
+  void el.offsetWidth;
+  el.classList.add("pop");
+  if (penaltyNudgeTimer) clearTimeout(penaltyNudgeTimer);
+  penaltyNudgeTimer = setTimeout(() => { penaltyNudgeTimer = null; hidePenaltyNudge(); }, PENALTY_NUDGE_MS);
+}
+function maybePenaltyNudge(ids) {
+  if (!game || game.phase !== "play" || !game.canPlay) return;
+  const list = (ids || []).filter(Boolean);
+  if (!list.length) return;
+  const ok = new Set(game.playable || []);
+  if (list.some((id) => !ok.has(id))) {
+    triggerActionGlisten();
+    // Glisten first on tap 1; show the ghosted text nudge if they keep pressing (tap 2+)
+    if (penaltyLive() && illegalTries >= 1) showPenaltyNudge();
+  }
+}
+function removeDefenceSheen() {
+  document.querySelectorAll("#hand .card > .defenceSheen").forEach((el) => el.remove());
+}
+let actionGlistenTimer = null;
+function triggerActionGlisten() {
+  if (!game || game.phase !== "play" || !game.canPlay) return;
+  const ids = new Set(game.playable || []);
+  if (ids.size > 0) {
+    defenceSheenOn = true;
+    paintDefenceSheen(true);
+    if (actionGlistenTimer) clearTimeout(actionGlistenTimer);
+    actionGlistenTimer = setTimeout(() => {
+      actionGlistenTimer = null;
+      if (!penaltyLive()) { defenceSheenOn = false; removeDefenceSheen(); }
+    }, 2600);
+  } else {
+    const deck = $("drawPile");
+    if (deck) {
+      deck.classList.remove("pickNudgeStrong");
+      void deck.offsetWidth;
+      deck.classList.add("pickNudgeStrong");
+    }
+  }
+}
+function paintDefenceSheen(forceAnyTurn) {
+  if (!defenceSheenOn || (!forceAnyTurn && !penaltyLive())) { removeDefenceSheen(); return; }
+  const ids = new Set(game.playable || []);
+  document.querySelectorAll("#hand .card").forEach((el) => {
+    const on = ids.has(el.dataset.id);
+    const s = el.querySelector(":scope > .defenceSheen");
+    if (on && !s) {
+      const span = document.createElement("span");
+      span.className = "defenceSheen";
+      span.setAttribute("aria-hidden", "true");
+      el.appendChild(span);
+    } else if (!on && s) s.remove();
+  });
+}
+function syncDefenceSheen() {
+  const g = game;
+  const live = penaltyLive() && (g.playable || []).length > 0;
+  if (!live) {
+    if (defenceSheenTimer) { clearTimeout(defenceSheenTimer); defenceSheenTimer = null; }
+    defenceSheenKey = "";
+    defenceSheenOn = false;
+    removeDefenceSheen();
+    if (!penaltyLive()) hidePenaltyNudge();
+    return;
+  }
+  const key = [g.turn, g.you, g.pending.type, g.pending.count].join("|");
+  if (key !== defenceSheenKey) {
+    defenceSheenKey = key;
+    if (defenceSheenTimer) clearTimeout(defenceSheenTimer);
+    defenceSheenOn = false;
+    removeDefenceSheen();
+    defenceSheenTimer = setTimeout(() => {
+      defenceSheenTimer = null;
+      if (!penaltyLive() || !(game.playable || []).length) return;
+      defenceSheenOn = true;
+      paintDefenceSheen();
+    }, DEFENCE_SHEEN_MS);
+  } else if (defenceSheenOn) {
+    paintDefenceSheen();
+  }
+}
 
 // ---------------- selection ----------------
 function cardById(id) { return myHand().find((c) => c.id === id); }
@@ -474,7 +603,12 @@ function shakeCards(ids) {
 function nudgeIllegalPlay(cardId) {
   if (!game || !game.canPlay || game.phase !== "play") return;
   illegalTries += 1;
-  showNudgeNow();
+  triggerActionGlisten();
+  // Step 1: glisten the valid options quietly; Step 2 (tap 2+): follow up with the ghosted text nudge
+  if (illegalTries >= 2) {
+    if (penaltyLive()) showPenaltyNudge();
+    showNudgeNow();
+  }
   clearNudgeTimer();
   hintStage = Math.max(hintStage, 1);
   // keep the later ~8.5s possibility assist alive if the stuck attempt persists
@@ -509,6 +643,7 @@ function centreTapped(id) {
 }
 function tapCard(id) {
   const c = cardById(id); if (!c) return;
+  maybePenaltyNudge([id]);
   notePlayerActed();
   centreTapped(id);
   if (c.rank === "A" && !aceSuit[id]) aceSuit[id] = c.suit;
@@ -520,6 +655,7 @@ function tapCard(id) {
   }
   selected = [id]; knock(); SFX.tick(); layoutHand(); updateControls();
   maybePinchHint();
+  maybeDropLeftHint();
 }
 function selectionLegal() {
   if (!game || !game.canPlay || !selected.length) return false;
@@ -569,6 +705,38 @@ function moveSelected(dir) {
 $("moveL").onclick = () => moveSelected(-1);
 $("moveR").onclick = () => moveSelected(1);
 
+function dropSelectedLeft() {
+  const ids = selected.filter((id) => handOrder.includes(id));
+  if (!ids.length) return;
+  const rest = handOrder.filter((id) => !ids.includes(id));
+  handOrder = ids.concat(rest);
+  sortMode = "custom";
+  try { localStorage.setItem("ubj.sort.v1", JSON.stringify(sortMode)); } catch {}
+  selected = [];
+  aceSuit = {};
+  if (org) { org = null; clearGap(); }
+  if (bunch) { bunch = null; clearGap(); }
+  updateSortBtn();
+  const b = wheelBounds(handOrder.length);
+  wheelPos = b.min;
+  leftPack = true;
+  knock(); SFX.tick();
+  layoutHand(); updateControls();
+  const hint = document.querySelector('[data-testid="drop-left-hint"]');
+  if (hint) hint.remove();
+}
+if ($("dropLeftBtn")) $("dropLeftBtn").onclick = () => { notePlayerActed(); dropSelectedLeft(); };
+
+function maybeDropLeftHint() {
+  if (selected.length < 1) return;
+  try { if (localStorage.getItem("ubj.dropLeftHint.v1") === "1") return; localStorage.setItem("ubj.dropLeftHint.v1", "1"); } catch {}
+  const t = document.createElement("div");
+  t.className = "orgHint pinchHint dropHint"; t.dataset.testid = "drop-left-hint";
+  t.textContent = "Tip: tap \u2190 Drop left to park chosen cards on the bottom-left, or drag a card there";
+  document.getElementById("table").appendChild(t);
+  setTimeout(() => t.remove(), 2000);
+}
+
 // ---------------- hand layout: v13 curved thumb-wheel fan (JS47) ----------------
 const handEl = $("hand");
 let drag = null;
@@ -588,7 +756,8 @@ function wheelCount() {
 function wheelBounds(n) {
   n = wheelCount();
   // small hands (5 or fewer) sit gently centred and don't spin; bigger hands can bring either end to the centre
-  if (n <= 5) { const c = Math.max(0, (n - 1) / 2); return { min: c, max: c, locked: true }; }
+  // v22: gathered hands (and the left-packed hand after Drop left) stay put instead of spinning off the edge
+  if (!splitActive()) { const c = leftPack && n > 5 ? 0 : Math.max(0, (n - 1) / 2); return { min: c, max: c, locked: true }; }
   return { min: 0, max: n - 1, locked: false };
 }
 function syncWheel(n) {
@@ -601,13 +770,19 @@ function syncWheel(n) {
   else if (!wheelMoving) wheelPos = Math.max(b.min, Math.min(b.max, wheelPos));
   return b;
 }
+let fanFit = 1;
+let fanDegNow = FAN_DEG;     // v22: per-layout tilt step, tightened for bigger hands
+let fanFlat = false;         // v22: bigger gathered hands keep every card fully visible (no wing fade)
+let leftPack = false; // after Drop left, park index 0 on the bottom-left // horizontal squeeze so an 8-10 card fan keeps its end cards' corner pips on screen
 function fanPlace(slot, wheel, W, cw, centreX, scale) {
   const rel = slot - wheel;
   const a = Math.abs(rel);
-  const x = FAN_R * Math.sin(rel * FAN_DEG * Math.PI / 180) * (scale || 1);
-  const deg = Math.max(-28, Math.min(28, rel * FAN_DEG));
+  const mainFan = centreX == null;
+  const degStep = mainFan ? fanDegNow : FAN_DEG;
+  const x = FAN_R * Math.sin(rel * degStep * Math.PI / 180) * (scale || 1) * (mainFan ? fanFit : 1);
+  const deg = Math.max(-28, Math.min(28, rel * degStep));
   const arcY = Math.min(rel * rel * 4.2, 64); // wings dip along the curve, capped so far cards stay readable
-  const fade = a > 7.2 ? 0 : a > 5.6 ? Math.max(0, 1 - (a - 5.6) / 1.6) : 1;
+  const fade = (mainFan && fanFlat) ? 1 : a > 7.2 ? 0 : a > 5.6 ? Math.max(0, 1 - (a - 5.6) / 1.6) : 1;
   const cx = centreX == null ? W / 2 : centreX;
   return { left: cx + x - cw / 2, deg, arcY, rel, fade };
 }
@@ -694,7 +869,41 @@ function layoutHand() {
   const n = handOrder.length;
   const W = handEl.clientWidth || 378;
   const cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--cardw")) || 104;
+  // safe side padding: leftmost / rightmost card stays fully readable on wide hands
+  fanFit = 1;
+  fanDegNow = FAN_DEG;
+  fanFlat = false;
+  if (n > 5) {
+    // v22: bigger hands (6+) gather centred: gentler tilt, tighter spacing, whole hand inside the screen
+    const half = (n - 1) / 2;
+    const maxEndDeg = n >= 11 ? 11 : n >= 8 ? 13 : 16;
+    fanDegNow = Math.min(FAN_DEG, maxEndDeg / Math.max(1, half));
+    fanFlat = true;
+  }
   const b = syncWheel(n);
+  if (n > 5 && !splitActive() && !leftPack) wheelPos = Math.max(0, (n - 1) / 2);
+  if (n > 5) {
+    const ch = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--cardh")) || 234;
+    const wheel = Math.max(0, (n - 1) / 2);
+    // horizontal extent of a card rotated about its bottom centre (top corners swing out)
+    const extent = (deg) => {
+      const t = deg * Math.PI / 180, c = Math.cos(t), sn = Math.sin(t);
+      const xs = [-cw / 2 * c, cw / 2 * c, -cw / 2 * c + ch * sn, cw / 2 * c + ch * sn];
+      return { min: Math.min(...xs), max: Math.max(...xs) };
+    };
+    // outermost edge = spacing offset (scaled by fanFit) + the card's own rotated width (not scaled)
+    const pad = 8;
+    const avail = W / 2 - pad;
+    let fit = 1;
+    for (let i = 0; i < n; i++) {
+      const rel = i - wheel;
+      const x = FAN_R * Math.sin(rel * fanDegNow * Math.PI / 180);
+      const e = extent(Math.max(-28, Math.min(28, rel * fanDegNow)));
+      if (x > 0.5) fit = Math.min(fit, (avail - e.max) / x);
+      if (x < -0.5) fit = Math.min(fit, (avail + e.min) / -x);
+    }
+    fanFit = Math.max(0.08, Math.min(1, fit));
+  }
   const split = splitActive();
   const raisedIds = split ? selected.filter((id) => byId[id]) : [];
   const unraised = split ? handOrder.filter((id) => !selected.includes(id)) : handOrder;
@@ -818,6 +1027,11 @@ function layoutHand() {
       if (fp.left < rightStart - 18) fp.fade = Math.min(fp.fade, 0.08);
     } else {
       fp = fanPlace(i, wheelPos, W, cw);
+      if (leftPack && !split) {
+        const fp0 = fanPlace(0, 0, W, cw);
+        const shift = 14 - fp0.left;
+        fp.left += shift;
+      }
       el.classList.remove("lifted");
       el.style.zIndex = String(10 + i);
     }
@@ -872,11 +1086,14 @@ function layoutHand() {
   });
   for (const el of existing.values()) { if (el.classList.contains("gapSlot")) continue; el.remove(); }
   $("handCount").textContent = n + (n === 1 ? " card" : " cards");
+  if (defenceSheenOn) paintDefenceSheen();
   if (hintStage >= 2) applyPossibilities();
   const one = selected.length === 1;
   // v15: the ◀ ▶ buttons move one selected card; kept hidden because swiping a raised card now moves it on the fan
   $("moveL").classList.add("hidden");
   $("moveR").classList.add("hidden");
+  const drop = $("dropLeftBtn");
+  if (drop) drop.classList.toggle("hidden", selected.length < 1);
 }
 
 // Gestures:
@@ -976,7 +1193,7 @@ function moveBunch(clientX, fromEdge) {
   const restN = handOrder.filter((x) => !bunch.ids.includes(x)).length;
   const wb2 = wheelBounds(handOrder.length);
   if (clientX >= r.right - 28 && wheelPos >= wb2.max - 0.05) gap = restN;
-  else if (clientX <= r.left + 28 && wheelPos <= wb2.min + 0.05) gap = 0;
+  else if (clientX <= r.left + 36) gap = 0;
   const gapChanged = gap !== bunch.gap;
   bunch.gap = gap;
   layoutHand();
@@ -1109,7 +1326,7 @@ function moveLifted(clientX, fromEdge) {
   // the last card's centre can sit past the screen edge, so a thumb at the end means the far slot
   const wb2 = wheelBounds(handOrder.length);
   if (clientX >= r.right - 28 && wheelPos >= wb2.max - 0.05) gap = restN;
-  else if (clientX <= r.left + 28 && wheelPos <= wb2.min + 0.05) gap = 0;
+  else if (clientX <= r.left + 36) gap = 0;
   const gapChanged = gap !== org.gap;
   org.gap = gap;
   layoutHand();
@@ -1342,6 +1559,7 @@ function renderTable() {
     return '<div class="opp' + (g.turn === i && g.phase !== "over" ? " turn" : "") + '" data-idx="' + i + '"><div class="av">' + p.avatar + '</div><div class="nm">' + esc(p.name) + '</div><div class="backs"><span class="miniBack"></span><span class="cnt">' + p.count + "</span></div>" +
       (p.count === 1 ? '<span class="lc">' + (vuln ? "NO CALL!" : "LAST CARD!") + "</span>" : "") + "</div>";
   }).join("");
+  applyActed();
   // piles
   if (g.top) {
     const changed = lastTop && lastTop !== g.top.id;
@@ -1393,6 +1611,9 @@ function updateControls() {
   play.disabled = !selectionLegal();
   const as = chosenAceSuit();
   play.textContent = as ? "PLAY " + SUIT_SYMBOLS[as] : selected.length > 1 ? "PLAY " + selected.length : "PLAY";
+  if (myTurn && g.pending && g.pending.count > 0 && !selectionLegal()) {
+    play.textContent = g.pending.type === "black" ? "STACK A JACK" : "STACK A 2";
+  }
   const deck = $("drawPile");
   const cue = $("deckPick");
   const pen = myTurn && g.pending.count > 0;
@@ -1432,8 +1653,8 @@ function updateControls() {
   else if (g.phase === "suit") txt = g.awaitingSuit === g.you ? "Pick your suit!" : g.players[g.awaitingSuit].name + " is picking a suit…";
   else if (myTurn) {
     st.classList.add("your");
-    if (g.pending.type === "two") txt = "Stack a 2 or pick up " + g.pending.count;
-    else if (g.pending.type === "black") txt = "Black Jack! Stack, red Jack cancels, or pick up " + g.pending.count;
+    if (g.pending.type === "two") txt = "Stack a 2 or tap PICK UP +" + g.pending.count;
+    else if (g.pending.type === "black") txt = "Black Jack! Stack a black Jack, red Jack cancels, or tap PICK UP +" + g.pending.count;
     else if (g.playable.length === 0) txt = "Your turn · nothing fits · PICK UP";
     else if (selected.length && !selectionLegal()) txt = "Doesn't match · pick a glowing card";
     else txt = "Your turn";
@@ -1442,11 +1663,116 @@ function updateControls() {
   st.textContent = txt;
   if (catchable.length) st.textContent = g.players[catchable[0].idx].name + " didn't call LAST CARD — tap CATCH!";
   syncNudge();
+  syncDefenceSheen();
 }
 
 function flash(text) {
   const f = $("flash"); f.textContent = text; f.classList.remove("hidden");
   clearTimeout(flash.t); flash.t = setTimeout(() => f.classList.add("hidden"), 1500);
+}
+
+
+// ---- v23: readable card placement + who-did-what action callout (Gavin, 26 Dec 2026) ----
+const PLACE_MS = 500;
+const PLACE_STEP_MS = 500;
+const CALLOUT_MS = 1400;
+let calloutTimer = null;
+let actedIdx = null;
+let actedTimer = null;
+let pileAnimTimers = [];
+function cardLabel(id) {
+  if (!id) return "";
+  const rank = id.slice(0, -1), suit = id.slice(-1);
+  return rank + (SUIT_SYMBOLS[suit] || "");
+}
+function showActionCallout(text) {
+  let el = $("actionCallout");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "actionCallout";
+    el.className = "actionCallout hidden";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.dataset.testid = "action-callout";
+    ($("felt") || document.body).appendChild(el);
+  }
+  el.textContent = text;
+  el.classList.remove("hidden");
+  el.classList.remove("pop");
+  void el.offsetWidth;
+  el.classList.add("pop");
+  clearTimeout(calloutTimer);
+  calloutTimer = setTimeout(() => { el.classList.add("hidden"); el.classList.remove("pop"); }, CALLOUT_MS);
+}
+function markActed(idx) {
+  actedIdx = idx;
+  applyActed();
+  clearTimeout(actedTimer);
+  actedTimer = setTimeout(() => { actedIdx = null; applyActed(); }, CALLOUT_MS + 200);
+}
+function applyActed() {
+  document.querySelectorAll("#opponents .opp").forEach((el) => {
+    el.classList.toggle("acted", actedIdx != null && Number(el.dataset.idx) === actedIdx);
+  });
+  const st = $("status");
+  if (st) st.classList.toggle("acted", !!(game && actedIdx != null && actedIdx === game.you));
+}
+function clearPileAnims() {
+  pileAnimTimers.forEach((t) => clearTimeout(t));
+  pileAnimTimers = [];
+  document.querySelectorAll(".flyCard").forEach((el) => el.remove());
+}
+function flyCardToPile(id, fromIdx, suitOverride) {
+  const top = $("topCard");
+  if (!top) return;
+  const tr = top.getBoundingClientRect();
+  let sx = tr.left + tr.width / 2, sy = tr.top - 120;
+  if (game && fromIdx === game.you) {
+    const hr = $("hand").getBoundingClientRect();
+    sx = hr.left + hr.width / 2; sy = hr.top - 20;
+  } else {
+    const opp = document.querySelector('#opponents .opp[data-idx="' + fromIdx + '"]');
+    if (opp) { const o = opp.getBoundingClientRect(); sx = o.left + o.width / 2; sy = o.top + o.height / 2; }
+  }
+  const fly = document.createElement("div");
+  const suit = suitOverride || id.slice(-1);
+  fly.className = "card flyCard" + (suit === "H" || suit === "D" ? " red" : "");
+  fly.innerHTML = cardHTML({ id, rank: id.slice(0, -1), suit });
+  const w = top.offsetWidth || tr.width, h = top.offsetHeight || tr.height;
+  const cx = tr.left + tr.width / 2, cy = tr.top + tr.height / 2;
+  fly.style.width = w + "px";
+  fly.style.height = h + "px";
+  fly.style.left = (cx - w / 2) + "px";
+  fly.style.top = (cy - h / 2) + "px";
+  const dx = sx - cx;
+  const dy = sy - cy;
+  fly.style.setProperty("--fx", dx.toFixed(1) + "px");
+  fly.style.setProperty("--fy", dy.toFixed(1) + "px");
+  fly.setAttribute("aria-hidden", "true");
+  document.body.appendChild(fly);
+  pileAnimTimers.push(setTimeout(() => fly.remove(), PLACE_MS + 60));
+}
+function animatePlacement(e, g) {
+  const cards = (e.cards || []).slice();
+  if (!cards.length) return;
+  clearPileAnims();
+  cards.forEach((id, k) => {
+    const isLast = k === cards.length - 1;
+    const suitOverride = isLast && id.slice(0, -1) === "A" && g.activeSuit ? g.activeSuit : null;
+    const run = () => flyCardToPile(id, e.idx, suitOverride);
+    if (k === 0) run();
+    else pileAnimTimers.push(setTimeout(run, k * PLACE_STEP_MS));
+  });
+}
+function playCalloutText(e, g) {
+  const who = e.idx != null && g.players[e.idx] ? g.players[e.idx].name : "Player";
+  const cards = e.cards || [];
+  const labels = cards.map(cardLabel).join(" ");
+  const rank = cards.length ? cards[0].slice(0, -1) : "";
+  const pen = e.pending;
+  if (rank === "2" && pen && pen.count) return who + " stacked " + labels + " (+" + pen.count + "!)";
+  if (rank === "J" && pen && pen.type === "black" && pen.count) return who + " played Black Jack " + labels + " (+" + pen.count + "!)";
+  return who + " played " + labels;
 }
 
 function handleEvents(g) {
@@ -1457,6 +1783,9 @@ function handleEvents(g) {
     const who = e.idx != null && g.players[e.idx] ? g.players[e.idx].name : "";
     if (e.type === "play") {
       SFX.slap();
+      animatePlacement(e, g);
+      showActionCallout(playCalloutText(e, g));
+      markActed(e.idx);
       const cards = e.cards || [];
       const last = cards[cards.length - 1] || "";
       const rank = last.slice(0, -1);
@@ -1464,8 +1793,8 @@ function handleEvents(g) {
       if (rank === "J" && e.pending && e.pending.type === "black") { flash("BLACK JACK! +" + e.pending.count); SFX.siren(); speak("Pick up " + (e.pending.count === 7 ? "seven" : e.pending.count) + "!"); }
     } else if (e.type === "cancel") { flash("CANCELLED!"); speak("Cancelled!"); }
     else if (e.type === "skip") { flash("SKIPPED!"); SFX.skip(); speak("Miss a go!"); }
-    else if (e.type === "suit") { flash(SUIT_SYMBOLS[e.suit] + " " + SUIT_NAMES[e.suit].toUpperCase()); speak(SUIT_NAMES[e.suit] + "!"); }
-    else if (e.type === "pickup") { SFX.draw(); if (e.stack >= 7) flash(who + " +" + e.count); }
+    else if (e.type === "suit") { flash(SUIT_SYMBOLS[e.suit] + " " + SUIT_NAMES[e.suit].toUpperCase()); speak(SUIT_NAMES[e.suit] + "!"); showActionCallout((who || "Player") + " changed suit to " + SUIT_SYMBOLS[e.suit]); markActed(e.idx); }
+    else if (e.type === "pickup") { SFX.draw(); if (e.stack >= 7) flash(who + " +" + e.count); showActionCallout((who || "Player") + " picked up " + e.count); markActed(e.idx); }
     else if (e.type === "lastcard") { flash("LAST CARD!"); speak("Last card!"); }
     else if (e.type === "caught") { flash("CAUGHT! +2"); SFX.siren(); speak("Caught you! Pick up two!"); }
     else if (e.type === "win") { SFX.win(); speak(e.idx === g.you ? "You win!" : who + " wins!"); }
@@ -1533,7 +1862,10 @@ function fillOwner(s) {
   $("pinRow").classList.add("hidden"); $("ownerPanel").classList.remove("hidden");
   $("ownTv").checked = !!s.tvOnly; $("ownBots").value = s.botCount; $("ownStart").value = s.startingCards; $("ownLast").checked = !!s.lastCardPenalty;
   if ($("ownStake")) $("ownStake").value = String(s.entryStake || 500);
+  if ($("ownPace")) { $("ownPace").value = String(s.botTurnMs || 5000); paintPace(); }
 }
+function paintPace() { const el = $("ownPace"); if (el && $("ownPaceVal")) $("ownPaceVal").textContent = (Number(el.value) / 1000).toFixed(2).replace(/0$/, "") + "s"; }
+if ($("ownPace")) $("ownPace").oninput = paintPace;
 $("pinIn").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); $("pinBtn").click(); }
 });
@@ -1541,12 +1873,12 @@ $("pinBtn").onclick = () => {
   ownerPin = $("pinIn").value.trim();
   if (roomCode) send({ type: "ownerGet", pin: ownerPin });
   if (!roomCode) { // not in a room yet: join nothing, just check locally
-    if (ownerPin === "4444") { fillOwner({ tvOnly: false, botCount: 2, startingCards: 7, lastCardPenalty: true, entryStake: 500 }); try { localStorage.setItem("aoa_owner_phone_v1", "true"); } catch {} }
+    if (ownerPin === "4444") { fillOwner({ tvOnly: false, botCount: 2, startingCards: 7, lastCardPenalty: true, entryStake: 500, botTurnMs: 5000 }); try { localStorage.setItem("aoa_owner_phone_v1", "true"); } catch {} }
     else $("ownNote").textContent = "Wrong PIN";
   }
 };
 $("ownSave").onclick = () => {
-  const settings = { tvOnly: $("ownTv").checked, botCount: Number($("ownBots").value), startingCards: Number($("ownStart").value), lastCardPenalty: $("ownLast").checked, entryStake: Number($("ownStake") ? $("ownStake").value : 500) };
+  const settings = { tvOnly: $("ownTv").checked, botCount: Number($("ownBots").value), startingCards: Number($("ownStart").value), lastCardPenalty: $("ownLast").checked, entryStake: Number($("ownStake") ? $("ownStake").value : 500), botTurnMs: Number($("ownPace") ? $("ownPace").value : 5000) };
   try { localStorage.setItem("ubj.ownerSettings.v1", JSON.stringify(settings)); } catch {}
   if (roomCode) send({ type: "owner", pin: ownerPin || "4444", settings });
   else $("ownNote").textContent = "Saved ✓ (applies from your next game)";
@@ -1579,4 +1911,25 @@ connect(() => {
 render();
 
 // test hooks
-window.__ubj = { get game() { return game; }, get lobby() { return lobby; }, get selected() { return selected.slice(); }, get order() { return handOrder.slice(); }, get aceSuit() { return chosenAceSuit(); }, get scrollX() { return scrollX; }, get wheelPos() { return wheelPos; }, get org() { return org ? { id: org.id, gap: org.gap, sticky: org.sticky } : null; }, get maxScroll() { return maxScroll; }, select: (ids) => { selected = ids.slice(); layoutHand(); updateControls(); } };
+window.__ubj = { get game() { return game; }, get lobby() { return lobby; }, get selected() { return selected.slice(); }, get order() { return handOrder.slice(); }, get aceSuit() { return chosenAceSuit(); }, get scrollX() { return scrollX; }, get wheelPos() { return wheelPos; }, get org() { return org ? { id: org.id, gap: org.gap, sticky: org.sticky } : null; }, get maxScroll() { return maxScroll; }, get sortMode() { return sortMode; }, dropLeft: () => dropSelectedLeft(), select: (ids) => { selected = ids.slice(); layoutHand(); updateControls(); } };
+
+// ---- Screen Wake Lock keep-awake (Gavin, 26 Dec 2026, JS47): phones / TV stop dimming mid-game ----
+// Requested on the first tap, re-requested when the page becomes visible again; silently ignored if unsupported.
+(function aoaKeepAwake() {
+  if (typeof window === "undefined" || window.__aoaKeepAwake) return;
+  let lock = null, pending = false, tapped = false;
+  const supported = () => { try { return "wakeLock" in navigator && typeof navigator.wakeLock.request === "function"; } catch { return false; } };
+  const request = () => {
+    if (!supported() || pending || document.visibilityState !== "visible" || (lock && !lock.released)) return;
+    pending = true;
+    try {
+      navigator.wakeLock.request("screen").then((l) => { pending = false; lock = l; l.addEventListener?.("release", () => { if (lock === l) lock = null; }); }, () => { pending = false; });
+    } catch { pending = false; }
+  };
+  const onTap = () => { tapped = true; request(); };
+  document.addEventListener("pointerdown", onTap, true);
+  document.addEventListener("touchend", onTap, true);
+  document.addEventListener("keydown", onTap, true);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && tapped) request(); });
+  window.__aoaKeepAwake = { request, held: () => !!(lock && !lock.released) };
+})();
