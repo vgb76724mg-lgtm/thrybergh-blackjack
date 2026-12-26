@@ -56,6 +56,15 @@ const SFX = {
   skip: () => { tone(400, 0.12, "square", 0.12); setTimeout(() => tone(300, 0.18, "square", 0.12), 130); },
 };
 
+
+// ---- Shared bells / horns / whistles / crowd snippets (Gavin-approved pack, 26 Dec 2026, JS47) ----
+// Gentle background level, follows this game's Sound + Volume settings, one at a time with cooldowns.
+const AOA = (() => { const a = window.AoaSfx; if (a) a.configure({ level: () => vol() }); return a || null; })();
+let aoaPenaltyFlip = 0;
+function aoaPlay(name, opts) { try { AOA && AOA.play(name, opts); } catch {} }
+try { AOA && AOA.bedStart({ gain: 0.17 }); } catch {} // favourite original Perp Boy tunes, gentle rotating loop
+function aoaPenalty() { try { AOA && AOA.playAlternate("bjPenalty", "slideDown", "clown", { gain: 0.26, category: "penalty", cooldown: 6000 }); } catch {} }
+
 // ---------------- spoken table calls ----------------
 let lastSpeak = 0;
 function speak(text) {
@@ -177,6 +186,7 @@ function noteStakeRaise(n) {
   if (n > stakeRaiseSeen) {
     stakeRaiseSeen = n;
     raiseFlash();
+    aoaPlay("slideUp", { gain: 0.28, category: "raise", cooldown: 5000 });
   } else stakeRaiseSeen = n;
 }
 function raiseFlash() {
@@ -1775,9 +1785,18 @@ function playCalloutText(e, g) {
   return who + " played " + labels;
 }
 
+function aoaWinSound(g) {
+  try {
+    const pot = Math.round(Number(g.pot || (lobby && lobby.pot) || 0));
+    const stake = Math.round(Number(g.entryStake || (lobby && (lobby.roundStake || lobby.entryStake)) || 500));
+    const big = pot >= Math.max(1500, stake * 3) || (stakeRaiseSeen || 0) > 0 && pot >= stake * 2.5;
+    if (big && AOA) AOA.playPair("jackpot", "football", { gain: 0.34, gain2: 0.30 });
+    else if (AOA) AOA.playAlternate("bjWin", "bellWin", "tennis", { gain: 0.30 });
+  } catch {}
+}
 function handleEvents(g) {
   const evs = (g.events || []).filter((e) => e.n > seenSeq);
-  if (!seenSeq && evs.length) { seenSeq = g.seq; if (evs.some((e) => e.type === "deal")) SFX.shuffle(); return; }
+  if (!seenSeq && evs.length) { seenSeq = g.seq; if (evs.some((e) => e.type === "deal")) { SFX.shuffle(); aoaPlay("bell", { gain: 0.26 }); } return; }
   for (const e of evs) {
     seenSeq = Math.max(seenSeq, e.n);
     const who = e.idx != null && g.players[e.idx] ? g.players[e.idx].name : "";
@@ -1794,12 +1813,12 @@ function handleEvents(g) {
     } else if (e.type === "cancel") { flash("CANCELLED!"); speak("Cancelled!"); }
     else if (e.type === "skip") { flash("SKIPPED!"); SFX.skip(); speak("Miss a go!"); }
     else if (e.type === "suit") { flash(SUIT_SYMBOLS[e.suit] + " " + SUIT_NAMES[e.suit].toUpperCase()); speak(SUIT_NAMES[e.suit] + "!"); showActionCallout((who || "Player") + " changed suit to " + SUIT_SYMBOLS[e.suit]); markActed(e.idx); }
-    else if (e.type === "pickup") { SFX.draw(); if (e.stack >= 7) flash(who + " +" + e.count); showActionCallout((who || "Player") + " picked up " + e.count); markActed(e.idx); }
-    else if (e.type === "lastcard") { flash("LAST CARD!"); speak("Last card!"); }
-    else if (e.type === "caught") { flash("CAUGHT! +2"); SFX.siren(); speak("Caught you! Pick up two!"); }
-    else if (e.type === "win") { SFX.win(); speak(e.idx === g.you ? "You win!" : who + " wins!"); }
+    else if (e.type === "pickup") { SFX.draw(); if (e.stack || (e.count || 0) >= 2) aoaPenalty(); if (e.stack >= 7) flash(who + " +" + e.count); showActionCallout((who || "Player") + " picked up " + e.count); markActed(e.idx); }
+    else if (e.type === "lastcard") { flash("LAST CARD!"); speak("Last card!"); aoaPlay("refWhistle", { gain: 0.30, category: "lastcard", cooldown: 6000 }); }
+    else if (e.type === "caught") { flash("CAUGHT! +2"); SFX.siren(); speak("Caught you! Pick up two!"); aoaPenalty(); }
+    else if (e.type === "win") { SFX.win(); speak(e.idx === g.you ? "You win!" : who + " wins!"); aoaWinSound(g); }
     else if (e.type === "reshuffle") { SFX.shuffle(); }
-    else if (e.type === "deal") { SFX.shuffle(); selected = []; handOrder = []; lastTop = null; }
+    else if (e.type === "deal") { SFX.shuffle(); selected = []; handOrder = []; lastTop = null; aoaPlay("bell", { gain: 0.26 }); }
   }
 }
 
