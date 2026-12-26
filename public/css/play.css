@@ -749,3 +749,9 @@ button{font-family:inherit}
 }
 .opp.turn .nm{color:#fff4c2}
 @media (prefers-reduced-motion:reduce){.opp.turn{animation:none}}
+
+/* hand staging spacer must not steal taps on the raised card tops */
+.liftZone{pointer-events:none}
+
+/* selected Ace keeps fan stacking so the cards in front of it stay tappable */
+.hand .card.aceSel{z-index:auto!important}

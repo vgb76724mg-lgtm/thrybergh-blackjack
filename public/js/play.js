@@ -758,7 +758,8 @@ const FAN_DEG = 6.5;          // tilt per card slot
 const FAN_R = 520;           // gentle radius -> ~59px step near the centre, curving into the wings
 const FAN_STEP = FAN_R * Math.sin(FAN_DEG * Math.PI / 180);
 // v16: while cards are raised (and not being swiped/organised), the wheel only carries the unraised cards on the right
-function splitActive() { return selected.length >= 1 && !bunch && !org; }
+// Selecting a card lifts it in place. Docking it left shoved the rest of the hand off the right edge.
+function splitActive() { return false; }
 function wheelCount() {
   if (!splitActive()) return handOrder.length;
   return handOrder.filter((id) => !selected.includes(id)).length;
@@ -767,7 +768,9 @@ function wheelBounds(n) {
   n = wheelCount();
   // small hands (5 or fewer) sit gently centred and don't spin; bigger hands can bring either end to the centre
   // v22: gathered hands (and the left-packed hand after Drop left) stay put instead of spinning off the edge
-  if (!splitActive()) { const c = leftPack && n > 5 ? 0 : Math.max(0, (n - 1) / 2); return { min: c, max: c, locked: true }; }
+  // Hands of 6+ can be swiped so either end comes to the centre. Locking them made a sideways swipe select a card instead.
+  if (n <= 5) { const c = Math.max(0, (n - 1) / 2); return { min: c, max: c, locked: true }; }
+  if (!fanOverflow) { const c = leftPack ? 0 : Math.max(0, (n - 1) / 2); return { min: c, max: c, locked: true }; }
   return { min: 0, max: n - 1, locked: false };
 }
 function syncWheel(n) {
@@ -781,6 +784,7 @@ function syncWheel(n) {
   return b;
 }
 let fanFit = 1;
+let fanOverflow = false; // wide hand spread out so it can be swiped through
 let fanDegNow = FAN_DEG;     // v22: per-layout tilt step, tightened for bigger hands
 let fanFlat = false;         // v22: bigger gathered hands keep every card fully visible (no wing fade)
 let leftPack = false; // after Drop left, park index 0 on the bottom-left // horizontal squeeze so an 8-10 card fan keeps its end cards' corner pips on screen
@@ -883,6 +887,7 @@ function layoutHand() {
   fanFit = 1;
   fanDegNow = FAN_DEG;
   fanFlat = false;
+  fanOverflow = false;
   if (n > 5) {
     // v22: bigger hands (6+) gather centred: gentler tilt, tighter spacing, whole hand inside the screen
     const half = (n - 1) / 2;
@@ -890,8 +895,6 @@ function layoutHand() {
     fanDegNow = Math.min(FAN_DEG, maxEndDeg / Math.max(1, half));
     fanFlat = true;
   }
-  const b = syncWheel(n);
-  if (n > 5 && !splitActive() && !leftPack) wheelPos = Math.max(0, (n - 1) / 2);
   if (n > 5) {
     const ch = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--cardh")) || 234;
     const wheel = Math.max(0, (n - 1) / 2);
@@ -913,7 +916,19 @@ function layoutHand() {
       if (x < -0.5) fit = Math.min(fit, (avail + e.min) / -x);
     }
     fanFit = Math.max(0.08, Math.min(1, fit));
+    // If squeezing the whole hand on screen leaves neighbouring corner ranks too tight to tap,
+    // keep a readable step and let the player swipe along the hand instead.
+    const fittedStep = Math.abs(FAN_R * Math.sin(fanDegNow * Math.PI / 180)) * fanFit;
+    fanOverflow = fittedStep < 21;
+    if (fanOverflow) {
+      fanDegNow = FAN_DEG;
+      fanFit = 1;
+      fanFlat = true;
+    }
   }
+  const b = syncWheel(n);
+  // do not snap a swiped wide hand back to the centre on every layout
+  if (n > 5 && !fanOverflow && !leftPack) wheelPos = Math.max(0, (n - 1) / 2);
   const split = splitActive();
   const raisedIds = split ? selected.filter((id) => byId[id]) : [];
   const unraised = split ? handOrder.filter((id) => !selected.includes(id)) : handOrder;
@@ -935,6 +950,25 @@ function layoutHand() {
       if (fp.fade > 0.2) minLeft = Math.min(minLeft, fp.left);
     });
     if (minLeft < rightStart + 112) rightShift = rightStart + 112 - minLeft;
+    // that left-edge pin must not shove the far end of a wide right-hand fan off the screen.
+    // When the unraised cards overflow the space beside the dock, follow the wheel instead, so swiping
+    // can bring the first card and the last card fully into view.
+    if (unraised.length > 3) {
+      const ptsAll = unraised.map((id, j) => fanPlace(j, wheelPos, W, cw, rightCentre, rightScale));
+      const spanL = Math.min(...ptsAll.map((fp) => fp.left));
+      const spanR = Math.max(...ptsAll.map((fp) => fp.left + cw));
+      const availL = rightStart + 8;
+      const availR = W - 8;
+      if (spanR - spanL > availR - availL) {
+        rightShift = 0;
+        // keep the near end clear of the dock only while the far end still fits
+        if (spanL < availL && spanR + (availL - spanL) <= availR) rightShift = availL - spanL;
+        // if the wheel has brought the far end toward the middle but it is still past the edge, pull it in
+        if (spanR + rightShift > availR && wheelPos >= unraised.length - 1 - 0.001) {
+          rightShift = availR - spanR;
+        }
+      }
+    }
     // v17: 3 or fewer unraised cards must all sit fully inside the right side, none clipped off the right edge
     if (unraised.length <= 3) {
       const pts = unraised.map((id, j) => fanPlace(j, wheelPos, W, cw, rightCentre, rightScale));
@@ -1057,7 +1091,8 @@ function layoutHand() {
     const sIdx = selected.indexOf(id);
     // right-hand cards stay on top so every card's top-left index strip stays readable
     el.classList.toggle("sel", sIdx >= 0);
-    if (sIdx >= 0 && !lifted) el.style.zIndex = String(100 + sIdx);
+    // Keep fan stacking so a lifted selection does not cover the next cards' corner ranks.
+    // if (sIdx >= 0 && !lifted) el.style.zIndex = String(100 + sIdx);
     const isAceSel = sIdx >= 0 && c.rank === "A" && selected.length === 1;
     const isPlayable = myTurn && (playable.has(id) || (selRank && c.rank === selRank));
     el.classList.toggle("playable", !!isPlayable && sIdx < 0);
@@ -1483,6 +1518,8 @@ function endGesture(e, cancelled) {
     }
     layoutHand(); return;
   }
+  // A sideways swipe that did not become a scroll (locked fan) must not count as a tap/select.
+  if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { layoutHand(); return; }
   tapCard(g0.id);
 }
 handEl.addEventListener("pointerup", (e) => endGesture(e, false));
