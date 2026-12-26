@@ -320,6 +320,56 @@ wss.on("connection", (ws) => {
       } else broadcast(room);
       return;
     }
+    // Landlord controls from the pub telly (/tv). Only a TV socket attached to that table may use them (JS47).
+    if (typeof m.type === "string" && m.type.startsWith("tv") && ws.isTv && ws.tvRoom && ["tvStart", "tvNewTable", "tvAddBot", "tvFillBots", "tvSetStake", "tvOwnerGet", "tvOwner"].includes(m.type)) {
+      const tr = ws.tvRoom;
+      if (m.type === "tvStart") {
+        if (tr.phase === "lobby" && tr.players.length < 2) fillBots(tr, Math.max(1, tr.settings.botCount));
+        else if (tr.phase === "lobby" && tr.players.filter((p) => p.isBot).length === 0 && tr.settings.botCount > 0) fillBots(tr, tr.settings.botCount);
+        if (tr.players.length < 2) { fillBots(tr, 1); }
+        if (tr.phase === "over") tr.game = null;
+        if (tr.phase === "play" && tr.game && tr.game.phase !== "over") return; // already dealing
+        startRound(tr); return;
+      }
+      if (m.type === "tvNewTable") {
+        clearTimers(tr);
+        tr.game = null;
+        tr.phase = "lobby";
+        tr.pot = 0;
+        broadcast(tr); return;
+      }
+      if (m.type === "tvAddBot") {
+        if (tr.phase !== "lobby") return;
+        fillBots(tr, tr.players.filter((p) => p.isBot).length + 1); broadcast(tr); return;
+      }
+      if (m.type === "tvFillBots") {
+        if (tr.phase !== "lobby") return;
+        fillBots(tr, 6); broadcast(tr); return;
+      }
+      if (m.type === "tvSetStake") {
+        if (tr.phase !== "lobby") return;
+        const n = Math.round(Number(m.stake));
+        if (!Number.isFinite(n) || n < 50 || n > 5000 || n % 50 !== 0) return;
+        const prev = cleanStake(tr.settings.entryStake);
+        tr.settings.entryStake = n;
+        if (n > prev) tr.stakeRaise = (tr.stakeRaise || 0) + 1;
+        broadcast(tr); return;
+      }
+      if (m.type === "tvOwnerGet" || m.type === "tvOwner") {
+        if (m.pin !== OWNER_PIN) return err("Wrong PIN");
+        if (m.type === "tvOwner") {
+          const st = clampSettings(m.settings || {}, ownerSettings);
+          ownerSettings = st;
+          const keepStake = tr.settings.entryStake;
+          tr.settings = { ...st };
+          if (m.settings && "entryStake" in m.settings) tr.settings.entryStake = st.entryStake;
+          else tr.settings.entryStake = keepStake;
+        }
+        send(ws, { type: "ownerOk", settings: tr.settings });
+        broadcast(tr); return;
+      }
+      return;
+    }
     if (!room || !me) return err("Join a room first");
     const g = room.game;
     const gi = g ? g.players.findIndex((q) => q.id === me.id) : -1;

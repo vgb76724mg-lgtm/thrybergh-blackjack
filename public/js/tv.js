@@ -26,6 +26,8 @@ function connect() {
       ws.send(JSON.stringify({ type: "tvHost" }));
       return;
     }
+    if (m.type === "ownerOk") { if (window.__ubjtvHost) { window.__ubjtvHost.ownerOk(m.settings || {}); if (window.__ubjtvSaved) { window.__ubjtvHost.saved(); window.__ubjtvSaved = false; } } return; }
+    if (m.type === "error") { if (window.__ubjtvHost && /PIN/.test(m.message || "")) window.__ubjtvHost.ownerErr(m.message); return; }
     if (m.type === "tv") {
       lobby = m.lobby; game = m.game || null;
       noteStakeRaise(lobby && lobby.stakeRaise);
@@ -74,6 +76,7 @@ function render() {
   }).join("");
 
   paintPile();
+  if (window.__ubjtvHost) window.__ubjtvHost.paint();
   $("tvDraw").textContent = game ? game.drawCount + " left" : "";
   const pend = game && game.pending;
   const stack = $("tvStack");
@@ -109,3 +112,58 @@ function noteStakeRaise(n) {
     noteStakeRaise.t = setTimeout(() => el.classList.add("hidden"), 1600);
   } else stakeRaiseSeen = n;
 }
+
+// ---------- Landlord host controls on the pub telly (26 Dec 2026, JS47) ----------
+(function mountTvHost() {
+  const sendTv = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  on("tvStartBtn", () => sendTv({ type: "tvStart" }));
+  on("tvNewBtn", () => sendTv({ type: "tvNewTable" }));
+  on("tvBotBtn", () => sendTv({ type: "tvAddBot" }));
+  on("tvFillBtn", () => sendTv({ type: "tvFillBots" }));
+  document.querySelectorAll("[data-tvstake]").forEach((b) => { b.onclick = () => sendTv({ type: "tvSetStake", stake: Number(b.dataset.tvstake) }); });
+  on("tvRaiseBtn", () => {
+    const cur = Math.round(Number((lobby && lobby.entryStake) || 500));
+    const steps = [250, 500, 1000, 2500, 5000];
+    const next = steps.find((n) => n > cur) || Math.min(5000, cur + 500);
+    sendTv({ type: "tvSetStake", stake: next });
+  });
+  let tvPin = "";
+  const panel = $("tvOwner");
+  on("tvGearBtn", () => { panel.classList.remove("hidden"); $("tvPinErr").textContent = ""; if ($("tvOwnerBody").classList.contains("hidden")) setTimeout(() => $("tvPinIn").focus(), 50); });
+  const closePanel = () => panel.classList.add("hidden");
+  on("tvOwnClose", closePanel);
+  on("tvPinClose", closePanel);
+  const unlock = () => { tvPin = $("tvPinIn").value.trim(); sendTv({ type: "tvOwnerGet", pin: tvPin }); };
+  on("tvPinGo", unlock);
+  $("tvPinIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); unlock(); } });
+  on("tvOwnSave", () => {
+    window.__ubjtvSaved = true;
+    sendTv({ type: "tvOwner", pin: tvPin || "4444", settings: { botCount: Number($("tvOwnBots").value), startingCards: Number($("tvOwnStart").value), lastCardPenalty: $("tvOwnLast").checked, entryStake: Number($("tvOwnStake").value) } });
+  });
+  window.__ubjtvHost = {
+    ownerOk(s) {
+      $("tvPinRow").classList.add("hidden"); $("tvPinClose").classList.add("hidden");
+      $("tvOwnerBody").classList.remove("hidden");
+      $("tvPinErr").textContent = "";
+      $("tvOwnBots").value = s.botCount; $("tvOwnStart").value = s.startingCards; $("tvOwnLast").checked = !!s.lastCardPenalty;
+      $("tvOwnStake").value = String(s.entryStake || 500);
+    },
+    ownerErr(msg) { $("tvPinErr").textContent = msg || "Wrong PIN"; },
+    saved() { $("tvOwnNote").textContent = "Saved ✓"; },
+    paint() {
+      if (!lobby) return;
+      const stake = Math.round(Number(lobby.entryStake || 500));
+      document.querySelectorAll("[data-tvstake]").forEach((b) => b.classList.toggle("on", Number(b.dataset.tvstake) === stake));
+      const inLobby = lobby.phase === "lobby";
+      $("tvBotBtn").disabled = !inLobby; $("tvFillBtn").disabled = !inLobby;
+      document.querySelectorAll("[data-tvstake]").forEach((b) => { b.disabled = !inLobby; });
+      $("tvRaiseBtn").disabled = !inLobby;
+      const sb = $("tvStartBtn");
+      if (lobby.phase === "over") sb.textContent = "▶ DEAL AGAIN";
+      else if (lobby.phase === "play") sb.textContent = "▶ DEALING…";
+      else sb.textContent = "▶ START / DEAL";
+      sb.disabled = lobby.phase === "play";
+    },
+  };
+})();

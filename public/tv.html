@@ -34,6 +34,36 @@
       </div>
     </section>
   </section>
+  <div class="tvHost" id="tvHost" data-testid="tv-host-bar">
+    <button type="button" class="tvHb gold" id="tvStartBtn" data-testid="tv-start">▶ START / DEAL</button>
+    <button type="button" class="tvHb" id="tvNewBtn" data-testid="tv-new-table">↺ NEW TABLE</button>
+    <span class="tvSep" aria-hidden="true"></span>
+    <button type="button" class="tvHb" id="tvBotBtn" data-testid="tv-add-bot">🤖 + BOT</button>
+    <button type="button" class="tvHb" id="tvFillBtn" data-testid="tv-fill-bots">🍻 FILL HOUSE BOTS</button>
+    <span class="tvSep" aria-hidden="true"></span>
+    <span class="tvHbLbl">BUY-IN</span>
+    <button type="button" class="tvHb stake" data-tvstake="250" data-testid="tv-stake-250">250</button>
+    <button type="button" class="tvHb stake" data-tvstake="500" data-testid="tv-stake-500">500</button>
+    <button type="button" class="tvHb stake" data-tvstake="1000" data-testid="tv-stake-1000">1,000</button>
+    <button type="button" class="tvHb raise" id="tvRaiseBtn" data-testid="tv-raise">⬆ RAISE STAKES</button>
+    <button type="button" class="tvHb gear" id="tvGearBtn" data-testid="tv-owner-gear" aria-label="Owner settings">⚙</button>
+  </div>
+  <div class="tvOwner hidden" id="tvOwner" data-testid="tv-owner-panel" role="dialog" aria-label="Owner settings">
+    <div class="tvOwnerCard">
+      <div class="tvOwnerHead">🔒 Owner controls</div>
+      <div id="tvPinRow" class="tvPinRow"><input id="tvPinIn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" aria-label="Owner PIN"><button type="button" class="tvHb gold" id="tvPinGo">UNLOCK</button></div>
+      <div id="tvPinErr" class="tvPinErr"></div>
+      <div id="tvOwnerBody" class="hidden">
+        <label class="tvOwnRow"><span>🤖 House bots at start</span><input type="number" id="tvOwnBots" min="1" max="5"></label>
+        <label class="tvOwnRow"><span>🃏 Starting cards</span><input type="number" id="tvOwnStart" min="3" max="12"></label>
+        <label class="tvOwnRow"><span>🚨 Last Card +2 penalty</span><input type="checkbox" id="tvOwnLast"></label>
+        <label class="tvOwnRow"><span>🪙 Default buy-in</span><select id="tvOwnStake"><option value="100">100</option><option value="250">250</option><option value="500">500</option><option value="1000">1,000</option><option value="2500">2,500</option></select></label>
+        <div class="tvOwnBtns"><button type="button" class="tvHb gold" id="tvOwnSave">SAVE</button><button type="button" class="tvHb" id="tvOwnClose">CLOSE</button></div>
+        <div id="tvOwnNote" class="tvPinErr"></div>
+      </div>
+      <button type="button" class="tvHb tvPinClose" id="tvPinClose">CLOSE</button>
+    </div>
+  </div>
   <div id="tvWin" class="tvWin hidden" data-testid="tv-win"></div>
   <footer class="tvFoot">JS47 · fun chips only · no real money</footer>
 </main>

@@ -149,8 +149,10 @@ button{font-family:inherit}
 .note{font-size:13px;color:#d8feff;min-height:1em;padding:4px 0}
 .ownerBox{margin-top:12px;padding:10px;border-radius:16px;background:rgba(0,0,0,.25);border:2px dashed rgba(255,210,63,.5)}
 .ownerHead{font-weight:900;color:var(--gold);margin-bottom:6px}
-.pinRow{display:flex;gap:8px}
-.pinRow input{flex:1;font-size:22px;letter-spacing:.3em;text-align:center;border-radius:10px;padding:6px}
+.pinRow{display:flex;gap:8px;align-items:stretch;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.pinRow input{flex:1 1 0;min-width:0;width:0;max-width:100%;box-sizing:border-box;font-size:22px;letter-spacing:.3em;text-align:center;border-radius:10px;padding:6px}
+.pinRow .smallbtn,#pinBtn{flex:0 0 auto;min-width:96px;white-space:nowrap}
+.ownerBox{max-width:100%;box-sizing:border-box;overflow-x:hidden}
 .hubLink{display:inline-block;margin-top:14px;color:#d8feff;font-weight:800;font-size:16px}
 .toast{position:fixed;left:50%;bottom:200px;transform:translateX(-50%);z-index:300;background:#ff2d55;color:#fff;font-weight:900;padding:10px 16px;border-radius:14px;max-width:90%;text-align:center}
 

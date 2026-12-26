@@ -1534,9 +1534,12 @@ function fillOwner(s) {
   $("ownTv").checked = !!s.tvOnly; $("ownBots").value = s.botCount; $("ownStart").value = s.startingCards; $("ownLast").checked = !!s.lastCardPenalty;
   if ($("ownStake")) $("ownStake").value = String(s.entryStake || 500);
 }
+$("pinIn").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); $("pinBtn").click(); }
+});
 $("pinBtn").onclick = () => {
   ownerPin = $("pinIn").value.trim();
-  send({ type: "ownerGet", pin: ownerPin });
+  if (roomCode) send({ type: "ownerGet", pin: ownerPin });
   if (!roomCode) { // not in a room yet: join nothing, just check locally
     if (ownerPin === "4444") { fillOwner({ tvOnly: false, botCount: 2, startingCards: 7, lastCardPenalty: true, entryStake: 500 }); try { localStorage.setItem("aoa_owner_phone_v1", "true"); } catch {} }
     else $("ownNote").textContent = "Wrong PIN";
