@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Thrybergh Blackjack — Arcades on Acid</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/play.css">
+</head>
+<body>
+<label id="hapLbl" aria-hidden="true" style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;overflow:hidden;pointer-events:none"><input id="hapSw" type="checkbox" switch tabindex="-1"></label>
+
+<!-- LOBBY -->
+<section id="lobby" class="screen">
+  <header class="topbar">
+    <div class="brand" aria-label="Thrybergh Blackjack"><span class="bTop" aria-hidden="true">BLACKJACK</span><span class="bPlace" aria-hidden="true">THRYBERGH</span><svg class="bHills" viewBox="0 0 72 18" aria-hidden="true" focusable="false"><path d="M1 16.2C4.5 15.4 6.2 10.6 11.5 8.4C15.5 6.8 19.5 7.6 23 10.2C25.8 12.3 28 14.6 30.5 16.2Z" fill="#176b43"/><path d="M41.5 16.2C44 14.6 46.2 12.3 49 10.2C52.5 7.6 56.5 6.8 60.5 8.4C65.8 10.6 67.5 15.4 71 16.2Z" fill="#176b43"/><path d="M13 16.2C19.5 15.6 22.5 9.6 28 5.8C31 3.8 33.5 3 36 3C38.5 3 41 3.8 44 5.8C49.5 9.6 52.5 15.6 59 16.2Z" fill="#27a05f"/><path d="M2.4 15.5C5.6 14.4 7.2 10.6 11.8 8.9C15.4 7.6 18.8 8.2 21.8 10.2" fill="none" stroke="#f3dc9a" stroke-width="1.1" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M50.2 10.2C53.2 8.2 56.6 7.6 60.2 8.9C64.8 10.6 66.4 14.4 69.6 15.5" fill="none" stroke="#f3dc9a" stroke-width="1.1" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M15 15.3C20.6 14.2 23.6 9.2 28.6 6.2C31.3 4.5 33.6 3.7 36 3.7C38.4 3.7 40.7 4.5 43.4 6.2C48.4 9.2 51.4 14.2 57 15.3" fill="none" stroke="#ffe9b0" stroke-width="1.25" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M1 16.4H71" stroke="#e8cf8a" stroke-width="1.05" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><small>7-card pub card game</small></div>
+    <div class="spacer"></div>
+    <button id="spkL" class="iconbtn" type="button" aria-label="Sound">🔊</button>
+    <button id="gearL" class="iconbtn gear" type="button" aria-label="Settings">⚙️</button>
+  </header>
+  <div class="lobbyCard">
+    <div class="who" id="whoLine">Hi!</div>
+    <button id="quickBtn" class="bigbtn gold" type="button" data-testid="quick-play">⚡ QUICK PLAY vs BOTS</button>
+    <div class="orline"><span>or play friends on phones</span></div>
+    <button id="createBtn" class="bigbtn pink" type="button" data-testid="create-room">🎉 CREATE ROOM</button>
+    <div class="joinRow">
+      <input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" inputmode="text" aria-label="Room code" data-testid="code-input">
+      <button id="joinBtn" class="bigbtn cyan" type="button" data-testid="join-room">JOIN</button>
+    </div>
+    <div id="lobbyErr" class="err" role="alert"></div>
+  </div>
+
+  <div id="roomPanel" class="lobbyCard hidden" data-testid="room-panel">
+    <div class="roomLabel">ROOM CODE</div>
+    <div id="roomCode" class="roomCode" data-testid="room-code">----</div>
+    <img id="roomQr" class="roomQr" alt="QR code to join this room">
+    <div class="hint">Friends: scan the QR or enter the code on their phone</div>
+    <div id="roomPlayers" class="roomPlayers"></div>
+    <div id="stakeBox" class="stakeBox" data-testid="stake-box">
+      <div class="stakeHead">🪙 Buy-in <b id="stakeVal">500</b> chips each</div>
+      <div id="stakeHost" class="stakeHost">
+        <input id="stakeSlider" type="range" min="50" max="5000" step="50" value="500" aria-label="Buy-in chips" data-testid="stake-slider">
+        <div class="stakeEnds"><span>50</span><span>5,000</span></div>
+        <div id="stakePills" class="stakePills" data-testid="stake-pills">
+          <button type="button" data-stake="100">100</button>
+          <button type="button" data-stake="250">250</button>
+          <button type="button" data-stake="500" class="on">500</button>
+          <button type="button" data-stake="1000">1,000</button>
+          <button type="button" data-stake="2500">2,500</button>
+        </div>
+      </div>
+      <div id="stakeGuest" class="stakeGuest hidden" data-testid="stake-guest">Buy-in: 500 chips each</div>
+      <div class="stakeNote">Free fun chips · no cash value</div>
+    </div>
+    <div class="botRow" id="botRow">
+      <button id="botMinus" class="smallbtn" type="button">− BOT</button>
+      <button id="botPlus" class="smallbtn" type="button">+ BOT</button>
+    </div>
+    <button id="startBtn" class="bigbtn gold" type="button" data-testid="start-room">START ▶</button>
+    <button id="leaveLobbyBtn" class="linkbtn" type="button">Leave room</button>
+  </div>
+  <footer class="foot">JS47 · fun only · no real money</footer>
+</section>
+
+<!-- TABLE -->
+<section id="table" class="screen hidden" data-testid="table">
+  <header class="topbar slim">
+    <div class="brand mini" aria-label="Thrybergh Blackjack"><span class="bTop" aria-hidden="true">BLACKJACK</span><span class="bPlace" aria-hidden="true">THRYBERGH</span><svg class="bHills" viewBox="0 0 72 18" aria-hidden="true" focusable="false"><path d="M1 16.2C4.5 15.4 6.2 10.6 11.5 8.4C15.5 6.8 19.5 7.6 23 10.2C25.8 12.3 28 14.6 30.5 16.2Z" fill="#176b43"/><path d="M41.5 16.2C44 14.6 46.2 12.3 49 10.2C52.5 7.6 56.5 6.8 60.5 8.4C65.8 10.6 67.5 15.4 71 16.2Z" fill="#176b43"/><path d="M13 16.2C19.5 15.6 22.5 9.6 28 5.8C31 3.8 33.5 3 36 3C38.5 3 41 3.8 44 5.8C49.5 9.6 52.5 15.6 59 16.2Z" fill="#27a05f"/><path d="M2.4 15.5C5.6 14.4 7.2 10.6 11.8 8.9C15.4 7.6 18.8 8.2 21.8 10.2" fill="none" stroke="#f3dc9a" stroke-width="1.1" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M50.2 10.2C53.2 8.2 56.6 7.6 60.2 8.9C64.8 10.6 66.4 14.4 69.6 15.5" fill="none" stroke="#f3dc9a" stroke-width="1.1" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M15 15.3C20.6 14.2 23.6 9.2 28.6 6.2C31.3 4.5 33.6 3.7 36 3.7C38.4 3.7 40.7 4.5 43.4 6.2C48.4 9.2 51.4 14.2 57 15.3" fill="none" stroke="#ffe9b0" stroke-width="1.25" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M1 16.4H71" stroke="#e8cf8a" stroke-width="1.05" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></div>
+    <div id="roomTag" class="roomTag"></div>
+    <div class="spacer"></div>
+    <button id="spk" class="iconbtn" type="button" aria-label="Sound">🔊</button>
+    <button id="gear" class="iconbtn gear" type="button" aria-label="Settings">⚙️</button>
+  </header>
+
+  <div class="chipBar" data-testid="chip-bar"><span id="potTag" class="potTag" data-testid="pot-tag">POT 0</span><span id="walletTag" class="walletTag" data-testid="wallet-tag">🪙 5,000</span></div>
+  <div id="opponents" class="opponents" data-testid="opponents"></div>
+
+  <div class="felt" id="felt">
+    <div class="feltMark" aria-hidden="true"><span class="fmBj">BLACKJACK</span><span class="fmRule"></span><span class="fmTh">THRYBERGH</span></div>
+    <div class="pileSlot">
+      <div class="pileLabel">DRAW</div>
+      <button id="drawPile" class="card back" type="button" role="button" tabindex="0" aria-label="Pick up card" data-testid="draw-pile"><span class="backLogo">JS47</span><span id="deckPick" class="deckPick" aria-hidden="true"></span></button>
+      <div id="drawCount" class="pileCount"></div>
+      <div id="deckNudge" class="deckNudge hidden" data-testid="deck-nudge" aria-live="polite"></div>
+    </div>
+    <div class="pileSlot">
+      <div class="pileLabel">PILE</div>
+      <div id="topCard" class="card" data-testid="top-card"></div>
+    </div>
+    <div id="flash" class="flash hidden"></div>
+  </div>
+
+  <div id="status" class="status" data-testid="status">Get ready…</div>
+
+  <div class="glideRow hidden" id="glideRow"><span class="glideLbl">◀</span><input type="range" id="glide" min="0" max="100" value="0" aria-label="Scroll along your hand" data-testid="glide"><span class="glideLbl">▶</span></div>
+  <div class="controls" id="controls">
+    <button id="playBtn" class="ctl play" type="button" disabled data-testid="play-btn">PLAY</button>
+    <button id="lastBtn" class="ctl last" type="button" data-testid="last-btn">LAST<br>CARD!</button>
+    <button id="catchBtn" class="ctl catch hidden" type="button" data-testid="catch-btn">CATCH!</button>
+  </div>
+
+  <div class="handTools">
+    <button id="sortBtn" class="tool sort" type="button" data-testid="sort-btn">Sort: Suit ♠♥♦♣</button>
+    <div class="spacer"></div>
+    <button id="moveL" class="tool move hidden" type="button" aria-label="Move selected card left" data-testid="move-left">◀</button>
+    <button id="moveR" class="tool move hidden" type="button" aria-label="Move selected card right" data-testid="move-right">▶</button>
+    <div id="handCount" class="handCount"></div>
+  </div>
+  <div class="liftZone" aria-hidden="true"></div>
+  <div id="hand" class="hand" data-testid="hand"></div>
+  <div id="handHint" class="handHint">Tap cards to pick · drag a card to reorder your hand</div>
+
+  <div id="suitStrip" class="suitStrip hidden" data-testid="suit-strip"><span>ACE — pick suit</span><button data-suit="S" type="button">♠</button><button data-suit="H" class="rd" type="button">♥</button><button data-suit="D" class="rd" type="button">♦</button><button data-suit="C" type="button">♣</button></div>
+
+  <div id="suitPicker" class="overlay hidden" data-testid="suit-picker">
+    <div class="suitCard">
+      <div class="suitTitle">ACE! PICK THE SUIT</div>
+      <div class="suitGrid">
+        <button class="suitBtn sp" data-suit="S" type="button"><span>♠</span><b>Spades</b></button>
+        <button class="suitBtn rd" data-suit="H" type="button"><span>♥</span><b>Hearts</b></button>
+        <button class="suitBtn rd" data-suit="D" type="button"><span>♦</span><b>Diamonds</b></button>
+        <button class="suitBtn sp" data-suit="C" type="button"><span>♣</span><b>Clubs</b></button>
+      </div>
+      <div class="suitWait" id="suitWait"></div>
+    </div>
+  </div>
+
+  <div id="overPanel" class="overlay hidden" data-testid="over-panel">
+    <div class="suitCard">
+      <div class="suitTitle" id="overTitle">🏆</div>
+      <div id="overSub" class="overSub"></div>
+      <button id="againBtn" class="bigbtn gold" type="button">PLAY AGAIN ▶</button>
+      <button id="lobbyBtn" class="linkbtn" type="button">Back to lobby</button>
+    </div>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<div id="settings" class="overlay hidden" data-testid="settings">
+  <div class="setCard">
+    <div class="setHead"><b>⚙️ Settings</b><button id="setClose" class="iconbtn" type="button" aria-label="Close">✕</button></div>
+    <label class="row"><span>🔊 Sound effects</span><input type="checkbox" id="optSound"></label>
+    <label class="row"><span>🔉 Volume</span><input type="range" id="optVol" min="0" max="100" step="5"></label>
+    <label class="row"><span>🗣️ Spoken table calls</span><input type="checkbox" id="optVoice"></label>
+    <label class="row"><span>🎙️ Mic shout (say “Last card!” or a suit)</span><input type="checkbox" id="optMic"></label>
+    <div id="micNote" class="note"></div>
+    <label class="row"><span>📳 Haptic knock</span><input type="checkbox" id="optHap"></label>
+    <div class="feelHead">🖐️ Hand feel</div>
+    <label class="row"><span>💡 Beginner hints</span><input type="checkbox" id="optHints" data-testid="hints-toggle"></label>
+    <label class="row"><span>⬆️ Flick-to-play sensitivity <b id="flickVal"></b></span><input type="range" id="optFlick" min="0" max="100" step="5" data-testid="flick-slider"></label>
+    <label class="row"><span>🃏 Card peek height <b id="peekVal"></b></span><input type="range" id="optPeek" min="64" max="120" step="2" data-testid="peek-slider"></label>
+    <div class="ownerBox">
+      <div class="ownerHead">🔒 Owner controls</div>
+      <div id="pinRow" class="pinRow"><input id="pinIn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" aria-label="Owner PIN"><button id="pinBtn" class="smallbtn" type="button">UNLOCK</button></div>
+      <div id="ownerPanel" class="hidden">
+        <label class="row"><span>📺 TV-Only Mode (for later)</span><input type="checkbox" id="ownTv"></label>
+        <label class="row"><span>🤖 Bots in Quick Play</span><input type="number" id="ownBots" min="1" max="5"></label>
+        <label class="row"><span>🃏 Starting cards</span><input type="number" id="ownStart" min="3" max="12"></label>
+        <label class="row"><span>🚨 Last Card +2 penalty</span><input type="checkbox" id="ownLast"></label>
+        <label class="row"><span>🪙 Default buy-in (chips)</span><select id="ownStake" data-testid="owner-stake"><option value="100">100</option><option value="250">250</option><option value="500" selected>500</option><option value="1000">1,000</option><option value="2500">2,500</option></select></label>
+        <button id="ownSave" class="smallbtn" type="button">SAVE</button>
+        <div id="ownNote" class="note"></div>
+      </div>
+    </div>
+    <button id="leaveGameBtn" class="smallbtn leaveGame" type="button" data-testid="leave-game">🚪 Leave game</button>
+    <a class="hubLink" href="https://arcades-on-acid-hub.onrender.com/" data-testid="hub-link">← Arcade Hub</a>
+    <div class="foot">JS47</div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="/js/aoaWelcome.js"></script>
+<script type="module" src="/js/play.js"></script>
+</body></html>

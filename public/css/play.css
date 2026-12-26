@@ -1,0 +1,648 @@
+/* UK Black Jack — phone-first neon pub table (JS47) */
+:root{
+  --bg:#0b0620; --felt1:#0f5a3a; --felt2:#083a26; --gold:#ffd23f; --pink:#ff3fd1; --cyan:#2df3ff;
+  --cardw:104px; --cardh:156px; --peek:86px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(120% 80% at 50% 0%,#24124d 0%,#0b0620 60%,#05030f 100%);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font-family:inherit}
+.hidden{display:none!important}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.spacer{flex:1}
+.topbar{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+.topbar.slim{padding:6px 10px 2px}
+/* Thrybergh Blackjack stacked badge (v6): bold BLACKJACK over small tracked THRYBERGH */
+.brand{display:inline-flex;flex-direction:column;align-items:center;flex:0 0 auto;font-weight:900;line-height:1;white-space:nowrap}
+.brand .bTop{display:block;font-size:27px;font-weight:900;letter-spacing:.045em;color:#ffe39a;text-shadow:0 2px 0 #7a4a00,0 0 12px rgba(255,210,63,.75)}
+.brand .bPlace{display:block;margin-top:3px;padding:.5px .55em .5px calc(.55em + .34em);border-radius:999px;border:1px solid rgba(255,227,154,.55);background:rgba(255,210,63,.10);font-size:10.5px;font-weight:800;letter-spacing:.34em;line-height:1.25;color:#fff4d6}
+.brand small{display:block;font-size:10px;letter-spacing:.14em;color:#b9ffb0;margin-top:4px;font-weight:800}
+.brand.mini .bTop{font-size:20px;letter-spacing:.04em}
+.brand.mini .bPlace{margin-top:2px;font-size:8.5px;letter-spacing:.32em;padding:.5px .5em .5px calc(.5em + .32em)}
+.iconbtn{width:44px;height:44px;border-radius:14px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:20px}
+.roomTag{font-weight:900;letter-spacing:.12em;color:#d8feff;font-size:13px;padding:4px 8px;border-radius:10px;background:rgba(45,243,255,.12)}
+.roomTag:empty{display:none}
+
+/* lobby */
+.lobbyCard{margin:14px 16px;padding:18px 16px;border-radius:24px;background:linear-gradient(165deg,#22164d,#120c2c 60%,#0b1a33);border:3px solid var(--gold);box-shadow:0 0 28px rgba(255,63,209,.35);text-align:center}
+.who{font-size:22px;font-weight:900;margin-bottom:12px;color:#fff1cc}
+.bigbtn{display:block;width:100%;min-height:62px;margin:10px 0 0;border-radius:18px;border:3px solid rgba(255,255,255,.7);font-size:22px;font-weight:900;letter-spacing:.03em;cursor:pointer}
+.bigbtn:active{transform:translateY(3px)}
+.gold{background:linear-gradient(180deg,#ffe066,#ffb300);color:#3a2208;box-shadow:0 6px 0 #9a6400}
+.pink{background:linear-gradient(180deg,#ff7be3,#e0189f);color:#fff;box-shadow:0 6px 0 #7a0b55}
+.cyan{background:linear-gradient(180deg,#7df7ff,#10b8c9);color:#04262b;box-shadow:0 6px 0 #075e68}
+.orline{margin:16px 0 2px;font-size:13px;letter-spacing:.08em;color:#d8feff;opacity:.85;text-transform:uppercase}
+.joinRow{display:flex;gap:10px;margin-top:10px}
+.joinRow input{flex:1;min-width:0;font-size:28px;font-weight:900;letter-spacing:.3em;text-align:center;text-transform:uppercase;border-radius:16px;border:3px solid var(--cyan);padding:8px}
+.joinRow .bigbtn{width:120px;margin:0}
+.err{min-height:1.2em;margin-top:10px;color:#ffb3c7;font-weight:800}
+.roomLabel{font-size:13px;letter-spacing:.2em;color:#b9ffb0;font-weight:900}
+.roomCode{font-size:64px;font-weight:900;letter-spacing:.18em;color:var(--gold);text-shadow:0 0 18px rgba(255,210,63,.7);line-height:1.1}
+.roomQr{width:170px;height:170px;border-radius:14px;border:6px solid #fff;background:#fff;image-rendering:pixelated}
+.hint{font-size:13px;opacity:.85;margin:6px 0}
+.roomPlayers{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.roomPlayers .rp{padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.1);font-weight:800}
+.botRow{display:flex;gap:10px;justify-content:center}
+.smallbtn{min-height:42px;padding:0 16px;border-radius:12px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.1);color:#fff;font-weight:900;font-size:15px}
+.linkbtn{margin-top:10px;background:none;border:none;color:#d8feff;text-decoration:underline;font-size:15px;font-weight:700}
+.foot{text-align:center;font-size:11px;opacity:.6;margin-top:auto;padding:8px}
+
+/* opponents */
+.opponents{display:flex;gap:8px;justify-content:center;padding:4px 8px;min-height:78px;overflow-x:auto}
+.opp{position:relative;flex:0 0 auto;min-width:84px;padding:5px 8px 6px;border-radius:16px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.15);text-align:center;transition:border-color .2s, box-shadow .2s}
+.opp.turn{border-color:var(--gold);box-shadow:0 0 16px rgba(255,210,63,.7)}
+.opp .av{font-size:26px;line-height:1}
+.opp .nm{font-size:13px;font-weight:900;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opp .backs{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:2px}
+.opp .miniBack{width:16px;height:22px;border-radius:3px;background:repeating-linear-gradient(45deg,#ff3fd1 0 3px,#7a1bd1 3px 6px);border:1px solid #fff}
+.opp .cnt{font-weight:900;font-size:16px;color:#fff1cc}
+.opp .lc{position:absolute;top:-8px;right:-6px;background:#ff2d55;color:#fff;font-size:10px;font-weight:900;padding:2px 5px;border-radius:8px;animation:pulse .8s infinite alternate}
+.opp.me{border-style:dashed}
+
+/* felt */
+.felt{position:relative;margin:4px 10px;border-radius:26px;flex:1 1 auto;min-height:150px;display:flex;align-items:center;justify-content:center;gap:26px;
+  background:radial-gradient(ellipse at 50% 40%,var(--felt1),var(--felt2) 75%);border:5px solid #6b3a12;box-shadow:inset 0 0 40px rgba(0,0,0,.55),0 0 0 2px #c98a3a,0 0 24px rgba(45,243,255,.25)}
+.pileSlot{display:flex;flex-direction:column;align-items:center;gap:4px}
+.pileLabel{font-size:11px;font-weight:900;letter-spacing:.18em;color:#b9ffb0}
+.pileCount{font-size:12px;font-weight:800;opacity:.85}
+.card{position:relative;width:var(--cardw);height:var(--cardh);border-radius:10px;background:linear-gradient(160deg,#fff,#f3f0e6);color:#111;border:2px solid #d9d3c2;box-shadow:0 4px 10px rgba(0,0,0,.45);user-select:none;-webkit-user-select:none}
+.card .r{position:absolute;left:6px;top:3px;font-weight:900;font-size:22px;line-height:1}
+.card .s{position:absolute;left:7px;top:26px;font-size:18px;line-height:1}
+.card .big{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;padding-top:12px}
+.card .r2{position:absolute;right:6px;bottom:3px;font-weight:900;font-size:22px;line-height:1;transform:rotate(180deg)}
+.card.red{color:#d3122a}
+.card.back{background:repeating-linear-gradient(45deg,#c4179a 0 6px,#5b17b8 6px 12px);border:3px solid #fff;display:flex;align-items:center;justify-content:center;padding:0}
+.backLogo{background:#fff;color:#5b17b8;font-weight:900;font-size:13px;padding:2px 5px;border-radius:6px}
+#drawPile.lit{box-shadow:0 0 0 3px var(--gold),0 0 22px var(--gold);animation:pulse .9s infinite alternate}
+#topCard.slap{animation:slap .35s ease-out}
+@keyframes slap{0%{transform:translateY(-30px) rotate(-12deg) scale(1.15);opacity:.4}100%{transform:none;opacity:1}}
+.suitBadge{margin-top:2px;display:flex;align-items:center;gap:6px;padding:3px 12px;border-radius:999px;background:#0b0620;border:2px solid var(--gold);font-weight:900;font-size:15px;box-shadow:0 0 12px rgba(255,210,63,.5)}
+.suitBadge .sym{font-size:24px;line-height:1}
+.suitBadge.red{color:#ff5a6e}.suitBadge.blk{color:#fff}
+.suitBadge.changed{animation:pop .6s}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+.flash{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 22px;border-radius:18px;background:rgba(11,6,32,.88);border:3px solid var(--gold);font-size:34px;font-weight:900;color:var(--gold);white-space:nowrap;text-shadow:0 0 14px rgba(255,210,63,.8);z-index:5;animation:pop .5s}
+@keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+
+.status{text-align:center;font-weight:900;font-size:18px;padding:6px 10px 2px;min-height:30px;color:#fff1cc}
+.status.your{color:#7dff6b;text-shadow:0 0 10px rgba(125,255,107,.6)}
+
+/* controls */
+.controls{display:flex;gap:8px;padding:4px 10px;align-items:stretch}
+.ctl{flex:1;min-height:62px;border-radius:18px;border:3px solid rgba(255,255,255,.65);font-weight:900;font-size:20px;line-height:1.05;color:#fff}
+.ctl:active{transform:translateY(3px)}
+.ctl:disabled{opacity:.38;filter:grayscale(.5)}
+.pickup{background:linear-gradient(180deg,#7df7ff,#0f9fb0);color:#04262b;box-shadow:0 5px 0 #075e68}
+.pickup.must{animation:pulse .7s infinite alternate;box-shadow:0 5px 0 #075e68,0 0 18px var(--cyan)}
+.play{flex:1.4;font-size:28px;background:linear-gradient(180deg,#ffe066,#ffb300);color:#3a2208;box-shadow:0 5px 0 #9a6400}
+.play:not(:disabled){box-shadow:0 5px 0 #9a6400,0 0 20px rgba(255,210,63,.7)}
+.last{background:linear-gradient(180deg,#ff8a3d,#e04a00);box-shadow:0 5px 0 #7a2800;font-size:17px}
+.last.armed{animation:pulse .5s infinite alternate;box-shadow:0 5px 0 #7a2800,0 0 24px #ff8a3d;border-color:#fff}
+.last.called{background:linear-gradient(180deg,#9dff8a,#2fb31a);box-shadow:0 5px 0 #176b0b}
+.catch{background:linear-gradient(180deg,#ff6b8a,#d3122a);box-shadow:0 5px 0 #6b0815;animation:pulse .5s infinite alternate}
+
+/* hand tools */
+.handTools{display:flex;align-items:center;gap:8px;padding:6px 10px 0}
+.tool{min-height:38px;padding:0 12px;border-radius:12px;border:2px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#fff;font-weight:900;font-size:15px}
+.tool.move{width:52px;font-size:20px;background:rgba(45,243,255,.18);border-color:var(--cyan)}
+.sort{border-color:var(--gold);color:#fff1cc}
+.handCount{font-weight:900;font-size:14px;color:#d8feff;padding-left:4px}
+
+/* hand: nearly life-size cards tucked into the bottom edge, only the top ~86px peeking up */
+.hand{position:relative;height:calc(var(--peek) + 30px);margin:2px 0 0;touch-action:none;overflow:visible;flex:0 0 auto}
+.hand .card{position:absolute;top:26px;width:var(--cardw);height:var(--cardh);border-radius:12px;border-width:2px;
+  transition:transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .18s, filter .18s, left .18s ease;cursor:pointer;touch-action:none}
+.hand .card .r{left:8px;top:5px;font-size:34px;letter-spacing:-.02em}
+.hand .card .s{left:10px;top:41px;font-size:28px}
+.hand .card .big{font-size:60px;padding-top:40px}
+.hand .card.playable{box-shadow:0 0 0 3px #7dff6b,0 0 20px rgba(125,255,107,.95),0 -4px 12px rgba(0,0,0,.45);transform:translateY(-8px)}
+.hand .card.dim{filter:brightness(.6) saturate(.7)}
+.hand .card.sel{transform:translateY(-40px);box-shadow:0 0 0 4px var(--gold),0 0 26px rgba(255,210,63,.95),0 8px 16px rgba(0,0,0,.5);}
+.hand .card.dragging{transition:box-shadow .18s, filter .18s;z-index:95!important;box-shadow:0 0 0 4px var(--cyan),0 -10px 26px rgba(0,0,0,.6);transform:translateY(-22px) scale(1.03)}
+.hand .card.sel.dragging{transform:translateY(-40px) scale(1.03)}
+.hand .card.noanim{transition:none}
+.hand .card.addable{box-shadow:0 0 0 3px #ffd23f,0 0 16px rgba(255,210,63,.8)}
+.ord{position:absolute;top:-20px;left:6px;width:32px;height:32px;border-radius:50%;background:var(--gold);color:#3a2208;font-weight:900;font-size:19px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.ord.top{background:#ff3fd1;color:#fff}
+.handHint{display:none}
+#table{overflow:hidden}
+
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,3,14,.78);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.suitCard{width:min(380px,100%);padding:20px 16px;border-radius:26px;background:linear-gradient(165deg,#22164d,#120c2c);border:3px solid var(--gold);box-shadow:0 0 34px rgba(255,63,209,.5);text-align:center}
+.suitTitle{font-size:28px;font-weight:900;color:var(--gold);text-shadow:0 0 14px rgba(255,210,63,.6);margin-bottom:14px}
+.suitGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.suitBtn{min-height:118px;border-radius:22px;border:4px solid #fff;background:linear-gradient(180deg,#fff,#ece7da);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 6px 0 #8d8672}
+.suitBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #8d8672}
+.suitBtn span{font-size:64px;line-height:1}
+.suitBtn b{font-size:18px}
+.suitBtn.rd{color:#d3122a}.suitBtn.sp{color:#111}
+.suitWait{margin-top:10px;font-weight:800;color:#d8feff}
+.overSub{font-size:18px;font-weight:800;margin-bottom:10px}
+
+/* settings */
+.setCard{width:min(400px,100%);max-height:92vh;overflow:auto;padding:16px;border-radius:22px;background:linear-gradient(165deg,#22164d,#120c2c);border:3px solid var(--cyan);text-align:left}
+.setHead{display:flex;justify-content:space-between;align-items:center;font-size:22px;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.1);font-weight:800;font-size:16px}
+.row input[type=checkbox]{width:30px;height:30px;accent-color:#7dff6b}
+.row input[type=number]{width:70px;font-size:18px;padding:6px;border-radius:10px}
+.row input[type=range]{width:140px}
+.note{font-size:13px;color:#d8feff;min-height:1em;padding:4px 0}
+.ownerBox{margin-top:12px;padding:10px;border-radius:16px;background:rgba(0,0,0,.25);border:2px dashed rgba(255,210,63,.5)}
+.ownerHead{font-weight:900;color:var(--gold);margin-bottom:6px}
+.pinRow{display:flex;gap:8px}
+.pinRow input{flex:1;font-size:22px;letter-spacing:.3em;text-align:center;border-radius:10px;padding:6px}
+.hubLink{display:inline-block;margin-top:14px;color:#d8feff;font-weight:800;font-size:16px}
+.toast{position:fixed;left:50%;bottom:200px;transform:translateX(-50%);z-index:300;background:#ff2d55;color:#fff;font-weight:900;padding:10px 16px;border-radius:14px;max-width:90%;text-align:center}
+
+@media (max-height:720px){
+  :root{--cardw:96px;--cardh:146px;--peek:78px}
+  .ctl{min-height:54px}
+  .opp .av{font-size:22px}
+}
+
+.pileSlot > .card{width:92px;height:132px}
+.pileSlot > .card .r,.pileSlot > .card .r2{font-size:28px}
+.pileSlot > .card .big{font-size:54px}
+.pileSlot > .card .s{font-size:22px}
+
+/* ---- v2 hand feel upgrades (26 Dec 2026) ---- */
+.hand{overflow:hidden;clip-path:inset(-160px 0 0 0)}
+.hand .card{transition:transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .18s, filter .18s, left .25s ease}
+.hand .card.tracking{transition:none}
+.glideRow{display:flex;align-items:center;gap:8px;padding:4px 14px 0}
+.glideRow input{flex:1;accent-color:#ffd23f;height:28px}
+.glideLbl{font-weight:900;color:#fff1cc;font-size:14px}
+.feelHead{margin-top:12px;font-weight:900;color:#7cf06b;letter-spacing:.04em}
+.row b{color:#ffd23f;font-size:14px;margin-left:4px}
+
+/* Ace face-scroller tumbler, right on the lifted Ace */
+.hand .card.aceSel{transform:translateY(-62px);z-index:80!important}
+.tumbler{position:absolute;top:4px;right:5px;width:46px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 0 3px;border-radius:12px;background:rgba(11,6,32,.08);border:2px dashed rgba(11,6,32,.35);touch-action:none}
+.tumbler .tu,.tumbler .td{width:40px;height:22px;border:none;background:transparent;font-size:17px;line-height:1;color:#3a2208;font-weight:900;padding:0}
+.tumbler .ts{width:40px;height:40px;border-radius:10px;background:#fff;border:2px solid #3a2208;display:flex;align-items:center;justify-content:center;font-size:32px;line-height:1;box-shadow:0 2px 0 rgba(0,0,0,.25);animation:tflash 1.1s infinite alternate}
+.tumbler .ts.roll{animation:troll .18s ease-out}
+.tumbler.red .ts{color:#d3122a}
+.tumbler.blk .ts{color:#111}
+@keyframes tflash{from{box-shadow:0 0 0 0 rgba(255,63,209,.0)}to{box-shadow:0 0 0 4px rgba(255,63,209,.55)}}
+@keyframes troll{0%{transform:translateY(-10px) scale(.8);opacity:.3}100%{transform:none;opacity:1}}
+.hand .card.aceSel .big{opacity:.18}
+
+/* compact fallback strip (only if an Ace lands without a chosen suit) */
+.suitStrip{position:absolute;left:50%;bottom:250px;transform:translateX(-50%);z-index:150;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:18px;background:rgba(11,6,32,.94);border:3px solid #ffd23f;box-shadow:0 0 20px rgba(255,210,63,.5)}
+.suitStrip span{font-weight:900;font-size:13px;color:#fff1cc;max-width:70px}
+.suitStrip button{width:54px;height:54px;border-radius:14px;border:3px solid #fff;background:#fff;font-size:34px;line-height:1;color:#111}
+.suitStrip button.rd{color:#d3122a}
+
+/* ---- v2 closer table + bar-stool perspective (Gavin, 26 Dec 2026) ---- */
+/* lifted cards / ace tumbler must show above the hand box and the sort row */
+.hand{overflow:visible;clip-path:inset(-200px 0 0 0);z-index:6}
+.handTools{position:relative;z-index:7}
+.glideRow{position:relative;z-index:5}
+.handTools{pointer-events:none}
+.handTools .tool,.handCount{pointer-events:auto}
+
+/* compact opponents strip */
+.opponents{min-height:0;padding:2px 8px;gap:6px}
+.opp{display:flex;align-items:center;gap:6px;min-width:0;padding:3px 10px 3px 8px;border-radius:999px}
+.opp .av{font-size:20px}
+.opp .nm{font-size:13px;max-width:80px}
+.opp .backs{margin-top:0}
+.opp .miniBack{width:12px;height:17px}
+.opp .cnt{font-size:16px}
+
+/* felt: elevated bar-stool view, tilted so it widens toward the player */
+.felt{perspective:760px;perspective-origin:50% 0%;margin:4px 6px 2px;border:none;background:none;box-shadow:none;overflow:visible;align-items:flex-end;padding-bottom:10px}
+.felt::before{content:"";position:absolute;inset:0;border-radius:22px 22px 30px 30px;transform:rotateX(16deg);transform-origin:50% 100%;
+  background:radial-gradient(ellipse 70% 60% at 50% 62%,rgba(255,214,130,.30),rgba(255,214,130,0) 70%),radial-gradient(ellipse at 50% 55%,#14713f 0%,#0c4d30 60%,#073322 100%);
+  border:4px solid #6b3a12;box-shadow:inset 0 0 36px rgba(0,0,0,.55),0 0 0 2px #c98a3a,0 10px 22px rgba(0,0,0,.5)}
+.felt .pileSlot{position:relative;transform:rotateX(5deg);transform-origin:50% 100%;gap:3px}
+.felt{gap:22px}
+.pileSlot > .card{width:118px;height:166px;border-radius:12px;box-shadow:0 10px 18px rgba(0,0,0,.55),0 0 26px rgba(255,206,120,.28)}
+.pileSlot > .card .r,.pileSlot > .card .r2{font-size:34px}
+.pileSlot > .card .s{font-size:26px;top:38px}
+.pileSlot > .card .big{font-size:70px}
+.pileSlot > .card.back{border-width:4px}
+.pileLabel{font-size:11px;letter-spacing:.16em}
+.suitBadge{padding:2px 12px;font-size:15px}
+
+/* short, subtle turn prompt */
+.status{font-size:15px;padding:3px 10px 1px;min-height:22px;opacity:.92}
+
+/* tighter controls */
+.controls{gap:8px;padding:3px 10px}
+.ctl{min-height:54px;border-radius:16px;font-size:19px}
+.play{font-size:26px}
+.handTools{padding:4px 10px 0}
+.tool{min-height:34px}
+
+/* ace tumbler: crisp, compact, fully on the visible face */
+.hand .card.aceSel{transform:translateY(-70px)}
+.tumbler{top:3px;right:4px;width:48px;background:rgba(255,255,255,.92);border:2px solid #3a2208;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.tumbler .tu,.tumbler .td{height:20px;font-size:18px;color:#3a2208}
+.tumbler .ts{height:38px;font-size:32px}
+.hand .card.aceSel .r{font-size:30px}
+
+/* ---- v3: table cards further away, open staging space above the hand (Gavin, 26 Dec 2026) ---- */
+.liftZone{flex:0 0 118px}
+.felt{align-items:flex-start;padding-top:30px;padding-bottom:0}
+.pileSlot > .card{width:88px;height:124px;border-radius:10px}
+.pileSlot > .card .r,.pileSlot > .card .r2{font-size:26px}
+.pileSlot > .card .s{font-size:20px;top:30px}
+.pileSlot > .card .big{font-size:52px}
+.pileSlot > .card.back{border-width:3px}
+.suitBadge{font-size:14px}
+.suitBadge .sym{font-size:20px}
+.handTools{position:relative;z-index:3}
+.hand{z-index:6}
+
+/* ---- v4: Ace suit scroller sits on the top-left corner pip, right under the corner A (Gavin, 26 Dec 2026) ---- */
+.hand .card.aceSel{transform:translateY(-104px);z-index:80!important}
+.hand .card.aceSel .s{visibility:hidden}
+.hand .card.aceSel .big{opacity:1}
+.hand .card.aceSel .r{font-size:32px;left:9px;top:4px}
+.tumbler{left:4px;right:auto;top:38px;width:46px;padding:1px 0 2px;background:#fff;border:2px solid #3a2208;border-radius:12px;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.tumbler .tu,.tumbler .td{height:22px;width:42px;font-size:17px}
+.tumbler .ts{width:38px;height:36px;font-size:30px;border-width:2px}
+
+.hand .card.aceSel .big{justify-content:flex-end;padding-right:12px;font-size:54px}
+.tumbler .tu,.tumbler .td{font-size:15px}
+
+/* ---- v5: live-gap tuck organising (Gavin, 26 Dec 2026) ---- */
+.hand .card.lifted{transform:translateY(-168px) scale(1.02)!important;z-index:120!important;transition:transform .12s ease, box-shadow .12s;box-shadow:0 0 0 4px var(--gold),0 0 28px rgba(255,210,63,.95),0 18px 30px rgba(0,0,0,.6)!important;filter:none!important}
+.gapSlot{position:absolute;top:26px;height:84px;border-radius:10px;border:3px dashed #ffe27a;background:rgba(125,255,107,.14);box-shadow:0 0 16px rgba(125,255,107,.7), inset 0 0 12px rgba(125,255,107,.35);z-index:70;display:flex;align-items:flex-start;justify-content:center;animation:gapPulse .8s infinite alternate;pointer-events:auto}
+.gapSlot .gapArrow{color:#b9ffb0;font-weight:900;font-size:22px;line-height:1;margin-top:4px;text-shadow:0 0 8px #7dff6b}
+@keyframes gapPulse{from{opacity:.75}to{opacity:1}}
+.orgHint{position:absolute;left:50%;bottom:auto;top:42%;transform:translateX(-50%);z-index:140;white-space:nowrap;padding:8px 14px;border-radius:14px;background:rgba(11,6,32,.92);border:2px solid var(--gold);color:#fff1cc;font-weight:900;font-size:14px;box-shadow:0 0 16px rgba(255,210,63,.5)}
+
+
+/* ---- v7: three rolling hills crest under THRYBERGH (JS47) ---- */
+.brand .bHills{display:block;width:66px;height:13px;margin-top:3px;overflow:visible}
+.brand small{margin-top:3px}
+.brand.mini .bHills{width:46px;height:6.5px;margin-top:1px}
+
+/* ---- v7: subtle printed-baize BLACKJACK / THRYBERGH / hills, tucked UNDER the DRAW & PILE cards ---- */
+/* ---- v9: lower, classy vintage club serif felt print, text-only (no hills on the table) ---- */
+.feltMark{position:absolute;left:50%;top:224px;transform:translateX(-50%);z-index:0;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;width:300px;
+  font-family:Georgia,"Palatino Linotype","Book Antiqua","Times New Roman",serif;
+  color:rgba(246,232,186,.21);
+  text-shadow:0 1px 0 rgba(0,0,0,.22),0 -1px 0 rgba(255,244,206,.06);
+  line-height:1;white-space:nowrap;user-select:none}
+.feltMark .fmBj{display:block;font-size:38px;font-weight:700;letter-spacing:.2em;padding-left:.2em}
+.feltMark .fmRule{display:block;position:relative;width:132px;height:7px;margin:9px 0 7px;
+  background:linear-gradient(90deg,transparent,rgba(246,232,186,.9) 22%,rgba(246,232,186,.9) 78%,transparent) center/100% 1px no-repeat}
+.feltMark .fmRule::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;transform:translate(-50%,-50%) rotate(45deg);
+  background:rgba(246,232,186,.95)}
+.feltMark .fmTh{display:block;font-size:14px;font-weight:400;letter-spacing:.56em;padding-left:.56em}
+.felt .pileSlot{z-index:1}
+.felt .flash{z-index:5}
+
+
+/* ---- v8: Pick Up lives on the DRAW deck (JS47) ---- */
+#drawPile{cursor:default;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+#drawPile .deckPick{
+  position:absolute;left:50%;bottom:9px;transform:translateX(-50%);
+  display:none;align-items:center;justify-content:center;
+  width:88px;min-height:22px;padding:3px 5px;border-radius:999px;
+  text-align:center;font-weight:900;font-size:11px;letter-spacing:.03em;line-height:1.05;
+  pointer-events:none;white-space:normal;z-index:2;
+}
+#drawPile.pickReady,#drawPile.pickStuck,#drawPile.pickPen2,#drawPile.pickPenBlack{cursor:pointer}
+#drawPile.pickReady .deckPick,
+#drawPile.pickStuck .deckPick,
+#drawPile.pickPen2 .deckPick,
+#drawPile.pickPenBlack .deckPick{display:flex}
+
+/* normal turn: ghosted cream pill, JS47 logo stays readable, soft cyan/gold rim */
+#drawPile.pickReady{
+  box-shadow:0 0 0 2px rgba(255,226,150,.62),0 0 12px rgba(45,243,255,.42),0 4px 10px rgba(0,0,0,.45);
+}
+#drawPile.pickReady .deckPick{
+  background:rgba(12,8,28,.46);
+  color:rgba(255,244,214,.88);
+  border:1px solid rgba(255,236,190,.5);
+  text-shadow:0 1px 2px rgba(0,0,0,.55);
+}
+
+/* stuck: brighter pulsing cyan/gold + clearer cue */
+#drawPile.pickStuck{
+  animation:deckStuck 1s infinite alternate;
+  box-shadow:0 0 0 3px #ffe08a,0 0 20px rgba(45,243,255,.9),0 4px 10px rgba(0,0,0,.45);
+}
+#drawPile.pickStuck .deckPick{
+  width:92px;min-height:32px;border-radius:12px;
+  background:rgba(4,28,34,.78);
+  color:#f4feff;
+  border:1.5px solid #8af6ff;
+  font-size:10px;letter-spacing:.02em;
+  box-shadow:0 0 10px rgba(45,243,255,.55);
+}
+@keyframes deckStuck{from{filter:brightness(1)}to{filter:brightness(1.22)}}
+
+/* +2 penalty: amber/red pulse */
+#drawPile.pickPen2{
+  animation:deckPen2 .7s infinite alternate;
+  box-shadow:0 0 0 4px #ffb347,0 0 26px #ff5a2a,0 0 42px rgba(255,70,30,.75);
+}
+#drawPile.pickPen2 .deckPick{
+  width:92px;min-height:34px;border-radius:12px;
+  background:rgba(72,14,4,.9);
+  color:#ffe7b0;
+  border:2px solid #ffb347;
+  font-size:13px;letter-spacing:.02em;
+  box-shadow:0 0 12px rgba(255,120,40,.7);
+}
+@keyframes deckPen2{from{filter:brightness(1)}to{filter:brightness(1.28)}}
+
+/* Black Jack penalty: fierce crimson-gold pulse */
+#drawPile.pickPenBlack{
+  animation:deckPenBJ .55s infinite alternate;
+  box-shadow:0 0 0 4px #ffd23f,0 0 30px #ff1744,0 0 48px rgba(190,0,36,.9);
+}
+#drawPile.pickPenBlack .deckPick{
+  width:92px;min-height:34px;border-radius:12px;
+  background:rgba(52,0,12,.92);
+  color:#ffe9a8;
+  border:2px solid #ffd23f;
+  font-size:13px;letter-spacing:.02em;
+  box-shadow:0 0 14px rgba(255,40,70,.8);
+}
+@keyframes deckPenBJ{from{filter:brightness(1);box-shadow:0 0 0 4px #ffd23f,0 0 22px #ff1744}to{filter:brightness(1.32);box-shadow:0 0 0 5px #ffe27a,0 0 40px #ff1744,0 0 56px rgba(255,40,60,.95)}}
+
+#drawPile.canPick:active{transform:translateY(3px) scale(.97)}
+#drawPile:focus-visible{outline:3px solid #ffe9b0;outline-offset:3px}
+
+/* action bar without the old PICK UP button: PLAY + LAST CARD (+ CATCH) stay wide and thumb-friendly */
+.controls .play{flex:1.35}
+.controls .last,.controls .catch{flex:1}
+
+/* keep the JS47 back readable above the pickup cue */
+#drawPile .backLogo{position:relative;z-index:1;transition:transform .15s ease}
+#drawPile.pickReady .backLogo{transform:translateY(-14px)}
+#drawPile.pickStuck .backLogo,
+#drawPile.pickPen2 .backLogo,
+#drawPile.pickPenBlack .backLogo{transform:translateY(-18px)}
+#drawPile .deckPick{bottom:7px;width:76px;max-width:76px;box-sizing:border-box}
+#drawPile.pickStuck .deckPick,
+#drawPile.pickPen2 .deckPick,
+#drawPile.pickPenBlack .deckPick{width:78px;max-width:78px}
+#drawPile.pickStuck .deckPick{min-height:26px;font-size:9px;line-height:1.05;border-radius:10px;white-space:normal}
+#drawPile.pickPen2 .deckPick,
+#drawPile.pickPenBlack .deckPick{min-height:24px;font-size:12px;white-space:nowrap}
+
+
+/* ---- v8: idle / illegal-play nudge beside the DRAW deck ---- */
+.deckNudge{
+  margin-top:1px;min-height:16px;padding:1px 7px;border-radius:999px;
+  font-size:12px;font-weight:900;letter-spacing:.01em;line-height:1.25;
+  color:#fff6d2;white-space:nowrap;pointer-events:none;
+  background:rgba(8,6,22,.55);border:1px solid rgba(255,226,150,.55);
+  text-shadow:0 0 8px rgba(255,210,63,.75);
+  animation:nudgeText .8s ease-in-out 3 alternate;
+}
+@keyframes nudgeText{from{opacity:.72}to{opacity:1}}
+#drawPile.pickNudge::after{
+  content:"";position:absolute;inset:-7px;border-radius:14px;pointer-events:none;z-index:3;
+  box-shadow:0 0 0 3px rgba(255,243,176,.95),0 0 22px rgba(45,243,255,.95),0 0 34px rgba(255,210,63,.7);
+  animation:deckNudgeRing .62s ease-in-out 4 alternate;
+}
+@keyframes deckNudgeRing{from{opacity:.35}to{opacity:1}}
+.hand .card.nopeShake{animation:nopeShake .42s ease}
+@keyframes nopeShake{
+  0%,100%{translate:0 0}
+  20%{translate:-7px 0}
+  40%{translate:7px 0}
+  60%{translate:-5px 0}
+  80%{translate:4px 0}
+}
+
+
+/* ---- v8: beginner possibility highlight after repeated illegal tries / longer idle ---- */
+.hand .card.possHint{
+  animation:possPulse .72s ease-in-out infinite alternate;
+  box-shadow:0 0 0 4px #ffe27a,0 0 20px #7dff6b,0 0 32px rgba(255,210,63,.9)!important;
+}
+@keyframes possPulse{from{filter:brightness(1)}to{filter:brightness(1.22)}}
+#drawPile.pickNudgeStrong{
+  box-shadow:0 0 0 5px #8af6ff,0 0 28px #ffd23f,0 0 46px rgba(45,243,255,.95)!important;
+  animation:deckStrong .55s ease-in-out infinite alternate;
+}
+@keyframes deckStrong{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+
+/* ---- v10: raise the tucked hand ~78px (13mm) toward the thumb (Gavin, 26 Dec 2026) ---- */
+/* the hand box, lift zone and action bar stay put; the cards themselves ride 78px higher inside the hand,
+   and grow 78px taller so they still run past the bottom edge (no gap underneath) */
+:root{--raise:78px;--cardh:234px}
+.hand .card{top:calc(26px - var(--raise))}
+.gapSlot{top:calc(26px - var(--raise));height:calc(84px + var(--raise))}
+@media (max-height:720px){
+  :root{--cardh:224px}
+}
+/* lifted states keep their old on-screen height (same clearance under PLAY / LAST CARD! / Sort) */
+.hand .card.aceSel{transform:translateY(calc(-104px + var(--raise)))}
+.hand .card.lifted{transform:translateY(calc(-168px + var(--raise))) scale(1.02)!important}
+
+/* ---- v10: raised / selected / lifted-to-organise cards ghost so the screen shows through (Gavin, 26 Dec 2026) ---- */
+/* face goes see-through, but rank & suit pips, glow and the Ace tumbler stay crisp */
+.hand .card.sel,.hand .card.lifted{background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(243,240,230,.70));border-color:rgba(217,211,194,.75)}
+
+/* ---- v11: "Neo" transparent electric neon-blue hologram wireframe on raised / selected / lifted-to-organise cards (Gavin, 26 Dec 2026) ---- */
+/* tucked cards stay solid classic playing cards; only .sel / .aceSel / .lifted turn into see-through neon glass */
+.hand .card.sel,
+.hand .card.aceSel,
+.hand .card.lifted{
+  background:linear-gradient(160deg, rgba(16, 224, 255, 0.10), rgba(5, 22, 44, 0.16));
+  border:2.5px solid #35f3ff;
+  color:#b8fbff;
+  box-shadow:0 0 0 1px rgba(180, 252, 255, 0.75), 0 0 18px rgba(45, 243, 255, 0.92), 0 0 34px rgba(0, 150, 255, 0.48), inset 0 0 16px rgba(45, 243, 255, 0.28);
+}
+.hand .card.lifted{
+  box-shadow:0 0 0 1px rgba(180, 252, 255, 0.75), 0 0 18px rgba(45, 243, 255, 0.92), 0 0 34px rgba(0, 150, 255, 0.48), inset 0 0 16px rgba(45, 243, 255, 0.28)!important;
+}
+/* red cards (hearts / diamonds) also switch to electric neon-blue hologram ink while raised or lifted */
+.hand .card.red.sel,
+.hand .card.red.aceSel,
+.hand .card.red.lifted{color:#b8fbff}
+.hand .card.sel .r,.hand .card.sel .r2,.hand .card.sel .s,.hand .card.sel .big,
+.hand .card.lifted .r,.hand .card.lifted .r2,.hand .card.lifted .s,.hand .card.lifted .big{
+  color:#b8fbff;
+  text-shadow:0 0 6px #00e5ff, 0 0 14px rgba(0, 195, 255, 0.95), 0 0 2px #021828, 0 0 1px #021828;
+}
+/* faint holographic scan lines across the glass face (behind the pips) */
+.hand .card.sel::before,
+.hand .card.lifted::before{
+  content:"";position:absolute;inset:0;border-radius:10px;pointer-events:none;z-index:0;
+  background:repeating-linear-gradient(180deg, rgba(120, 245, 255, 0.07) 0 1px, rgba(120, 245, 255, 0) 1px 5px);
+}
+.hand .card.sel > *,.hand .card.lifted > *{z-index:1}
+
+/* Ace corner suit scroller: matching electric neon-blue hologram glass */
+.hand .card.aceSel .tumbler{
+  background:linear-gradient(160deg, rgba(16, 224, 255, 0.12), rgba(5, 22, 44, 0.22));
+  border:2px solid #35f3ff;
+  box-shadow:0 0 0 1px rgba(180, 252, 255, 0.6), 0 0 12px rgba(45, 243, 255, 0.85), inset 0 0 10px rgba(45, 243, 255, 0.3);
+}
+.hand .card.aceSel .tumbler .tu,
+.hand .card.aceSel .tumbler .td{
+  color:#4cf4ff;
+  text-shadow:0 0 6px #00e5ff, 0 0 12px rgba(0, 195, 255, 0.95), 0 0 2px #021828;
+}
+.hand .card.aceSel .tumbler .ts,
+.hand .card.aceSel .tumbler.red .ts,
+.hand .card.aceSel .tumbler.blk .ts{
+  background:rgba(5, 22, 44, 0.28);
+  border-color:#4cf4ff;
+  color:#b8fbff;
+  text-shadow:0 0 6px #00e5ff, 0 0 14px rgba(0, 195, 255, 0.95), 0 0 2px #021828;
+  animation:neoTumFlash 1.1s infinite alternate;
+}
+@keyframes neoTumFlash{from{box-shadow:0 0 0 0 rgba(45,243,255,0)}to{box-shadow:0 0 0 3px rgba(45,243,255,.55),0 0 12px rgba(45,243,255,.8)}}
+
+/* multi-card order badge: crisp electric-blue / cyan neon ring */
+.hand .card.sel .ord,
+.hand .card.lifted .ord{
+  background:rgba(4, 20, 40, 0.72);
+  color:#b8fbff;
+  border:3px solid #35f3ff;
+  box-shadow:0 0 0 1px rgba(180, 252, 255, 0.75), 0 0 12px rgba(45, 243, 255, 0.95), 0 0 22px rgba(0, 150, 255, 0.5);
+  text-shadow:0 0 6px #00e5ff, 0 0 12px rgba(0, 195, 255, 0.95);
+}
+.hand .card.sel .ord.top{
+  background:rgba(4, 20, 40, 0.72);
+  color:#4cf4ff;
+  border-color:#b8fbff;
+}
+
+/* ---- v12: true suit-colour neon pips + animated diagonal holographic sparkle/shimmer on raised hologram cards (Gavin, 26 Dec 2026) ---- */
+/* the transparent glass face and the crisp #35f3ff electric neon-blue wireframe edge from v11 stay exactly as they are */
+
+/* black suits (spades / clubs): glowing electric ice-silver / cyan-white */
+.hand .card.sel .r,.hand .card.sel .r2,.hand .card.sel .s,.hand .card.sel .big,
+.hand .card.aceSel .r,.hand .card.aceSel .r2,.hand .card.aceSel .s,.hand .card.aceSel .big,
+.hand .card.lifted .r,.hand .card.lifted .r2,.hand .card.lifted .s,.hand .card.lifted .big{
+  color:#e8fdff;
+  text-shadow:0 0 6px #00e5ff, 0 0 15px rgba(45, 243, 255, 0.95), 0 0 2px #021828, 0 0 1px #021828;
+}
+/* red suits (hearts / diamonds): glowing neon ruby / crimson with a crisp dark core */
+.hand .card.red.sel,
+.hand .card.red.aceSel,
+.hand .card.red.lifted{color:#ff5c7c}
+.hand .card.red.sel .r,.hand .card.red.sel .r2,.hand .card.red.sel .s,.hand .card.red.sel .big,
+.hand .card.red.aceSel .r,.hand .card.red.aceSel .r2,.hand .card.red.aceSel .s,.hand .card.red.aceSel .big,
+.hand .card.red.lifted .r,.hand .card.red.lifted .r2,.hand .card.red.lifted .s,.hand .card.red.lifted .big{
+  color:#ff5c7c;
+  text-shadow:0 0 6px #ff1e4d, 0 0 15px rgba(255, 45, 95, 0.95), 0 0 2px #2b000a, 0 0 1px #2b000a;
+}
+
+/* diagonal shimmer band + sparkle flecks, painted on ::after.
+   ::after is inset to the card face and its backgrounds are clipped to its own rounded box,
+   so the card itself never needs overflow:hidden -> the .ord badge (top:-20px) and Ace .tumbler are never clipped */
+.hand .card.sel::after,
+.hand .card.aceSel::after,
+.hand .card.lifted::after{
+  content:"";position:absolute;inset:0;border-radius:9px;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(115deg,
+      rgba(255,255,255,0) 36%,
+      rgba(160, 240, 255, 0.10) 43%,
+      rgba(232, 253, 255, 0.34) 48.5%,
+      rgba(255, 255, 255, 0.46) 50%,
+      rgba(120, 235, 255, 0.30) 51.5%,
+      rgba(160, 240, 255, 0.08) 57%,
+      rgba(255,255,255,0) 64%),
+    radial-gradient(circle, rgba(255,255,255,0.85) 0 0.9px, rgba(140, 240, 255, 0.35) 1.6px, rgba(255,255,255,0) 2.6px),
+    radial-gradient(circle, rgba(200, 250, 255, 0.75) 0 0.8px, rgba(255,255,255,0) 2.2px);
+  background-repeat:no-repeat, repeat, repeat;
+  background-size:280% 280%, 34px 34px, 53px 47px;
+  background-position:130% 130%, 0 0, 17px 9px;
+  mix-blend-mode:screen;
+  animation:neoHoloSweep 3.2s ease-in-out infinite;
+}
+.hand .card.red.sel::after,
+.hand .card.red.aceSel::after,
+.hand .card.red.lifted::after{
+  background-image:
+    linear-gradient(115deg,
+      rgba(255,255,255,0) 36%,
+      rgba(255, 120, 150, 0.12) 43%,
+      rgba(255, 150, 175, 0.36) 48.5%,
+      rgba(255, 236, 242, 0.50) 50%,
+      rgba(255, 92, 124, 0.32) 51.5%,
+      rgba(255, 120, 150, 0.10) 57%,
+      rgba(255,255,255,0) 64%),
+    radial-gradient(circle, rgba(255,240,244,0.9) 0 0.9px, rgba(255, 110, 145, 0.4) 1.6px, rgba(255,255,255,0) 2.6px),
+    radial-gradient(circle, rgba(255, 170, 190, 0.8) 0 0.8px, rgba(255,255,255,0) 2.2px);
+}
+@keyframes neoHoloSweep{
+  0%{background-position:130% 130%, 0 0, 17px 9px}
+  55%{background-position:-30% -30%, 0 0, 17px 9px}
+  100%{background-position:-30% -30%, 0 0, 17px 9px}
+}
+/* keep the pips, badges and tumbler above the shimmer layer */
+.hand .card.aceSel > *{z-index:1}
+
+/* Ace corner suit scroller: sleek neon glass tumbler stays; suit colour tells red vs black at a glance */
+.hand .card.aceSel .tumbler.blk .ts{
+  color:#e8fdff;
+  border-color:#4cf4ff;
+  text-shadow:0 0 6px #00e5ff, 0 0 15px rgba(45, 243, 255, 0.95), 0 0 2px #021828;
+}
+.hand .card.aceSel .tumbler.red .ts{
+  color:#ff5c7c;
+  border-color:#ff7a95;
+  text-shadow:0 0 6px #ff1e4d, 0 0 15px rgba(255, 45, 95, 0.95), 0 0 2px #2b000a;
+  animation-name:neoTumFlashRed;
+}
+@keyframes neoTumFlashRed{from{box-shadow:0 0 0 0 rgba(255,59,99,0)}to{box-shadow:0 0 0 3px rgba(255,59,99,.55),0 0 12px rgba(255,45,95,.8)}}
+
+/* reduced motion: no sweeping shimmer, just a soft static diagonal sheen */
+@media (prefers-reduced-motion: reduce){
+  .hand .card.sel::after,
+  .hand .card.aceSel::after,
+  .hand .card.lifted::after{
+    animation:none;
+    background-position:50% 50%, 0 0, 17px 9px;
+  }
+  .hand .card.aceSel .tumbler .ts{animation:none}
+}
+
+/* ---- v13: curved thumb-wheel fan from the off (Gavin, 26 Dec 2026) ---- */
+/* each hand card carries --rot (fan tilt), --arcy (arc drop) and --lift (finger tracking);
+   transforms compose here so rotation survives playable / selected / lifted / tracking states */
+.hand .card{
+  transform-origin:50% 100%;
+  transform:translateY(calc(var(--arcy, 0px) + var(--lift, 0px))) rotate(var(--rot, 0deg));
+  transition:transform .22s cubic-bezier(.2,.8,.2,1), left .18s ease, opacity .18s, box-shadow .18s, filter .18s;
+}
+.hand .card.playable{transform:translateY(calc(var(--arcy, 0px) + var(--lift, 0px) - 8px)) rotate(var(--rot, 0deg))}
+.hand .card.dragging{transform:translateY(calc(var(--arcy, 0px) - 22px)) rotate(var(--rot, 0deg)) scale(1.03)}
+/* raised / selected / Ace / lifted-to-organise cards straighten upright into the Neo hologram */
+.hand .card.sel,
+.hand .card.sel.dragging{transform:translateY(calc(var(--arcy, 0px) * .35 + var(--lift, 0px) - 40px)) rotate(0deg)}
+.hand .card.aceSel{transform:translateY(calc(var(--arcy, 0px) * .35 + var(--lift, 0px) - 104px + var(--raise))) rotate(0deg)}
+.hand .card.lifted{transform:translateY(calc(-168px + var(--raise))) rotate(0deg) scale(1.02)!important}
+.hand .card.noanim,.hand .card.tracking{transition:none}
+.hand .card.fanFar{visibility:hidden}
+.gapSlot{transform-origin:50% 100%}
+
+/* v14: one-time pinch/group hint can wrap on a phone */
+.pinchHint{white-space:normal;max-width:92%;text-align:center;line-height:1.25}
+
+/* v19: buy-in, pot, leave */
+.chipBar{display:flex;justify-content:center;align-items:center;gap:10px;padding:2px 10px 0;flex:0 0 auto}
+.potTag,.walletTag{font-weight:900;letter-spacing:.06em;font-size:13px;padding:3px 10px;border-radius:999px;border:1px solid rgba(255,227,154,.55);background:rgba(0,0,0,.28);color:#ffe9b0}
+.walletTag{color:#d8feff;border-color:rgba(45,243,255,.45)}
+.stakeBox{margin:10px 0 4px;padding:10px;border-radius:16px;background:rgba(0,0,0,.22);border:2px solid rgba(255,210,63,.45);text-align:center}
+.stakeHead{font-weight:900;color:#ffe9b0;font-size:16px}
+.stakeSlider,.stakeHost input[type=range]{width:100%;margin-top:8px;accent-color:#ffd23f}
+.stakeEnds{display:flex;justify-content:space-between;font-size:11px;color:#d8feff;font-weight:800}
+.stakePills{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
+.stakePills button{min-width:52px;min-height:36px;border-radius:999px;border:2px solid rgba(255,227,154,.6);background:rgba(255,210,63,.12);color:#fff4d6;font-weight:900;font-size:14px}
+.stakePills button.on{background:linear-gradient(180deg,#ffe066,#ffb300);color:#3a2208;border-color:#fff}
+.stakeGuest{margin-top:6px;font-weight:900;font-size:18px;color:#fff1cc}
+.stakeNote{margin-top:4px;font-size:11px;color:#b9ffb0;font-weight:800}
+.leaveGame{display:block;width:100%;margin-top:12px;min-height:44px}
+#ownStake{font-size:16px;padding:6px;border-radius:10px}
+
+
+.raiseFlash{position:fixed;left:50%;top:16%;transform:translateX(-50%) rotate(-2deg);z-index:400;padding:10px 22px 12px;border-radius:18px;border:4px solid #5a3200;background:linear-gradient(180deg,#3a1d00 0%,#1a0c00 100%);color:#ffd24a;font-family:Georgia,"Times New Roman",serif;font-weight:900;font-size:34px;letter-spacing:.06em;line-height:1;white-space:nowrap;pointer-events:none;text-shadow:0 3px 0 #6b3a00,0 6px 0 #2a1400,0 0 14px rgba(255,196,60,.95),0 0 28px rgba(255,140,0,.7);box-shadow:0 0 0 3px #ffe9a0,0 10px 28px rgba(0,0,0,.65),0 0 32px rgba(255,180,40,.55);}
