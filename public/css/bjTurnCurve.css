@@ -1,0 +1,17 @@
+/* bjTurnCurve (Gavin, 27 Dec 2026): thin flipped green curve with a slight glow on the table edge at the position of whoever's turn it is.
+   Replaces the green turn glow on the player's own cards and on opponent seat pills; cards keep their normal playable highlight. Isolated layer (JS47). */
+.rimCurve{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;overflow:visible}
+.rimCurve path{display:none;fill:none;stroke:rgba(150,255,180,.92);stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linecap:round;
+  filter:drop-shadow(0 0 2px rgba(120,255,160,.8)) drop-shadow(0 0 6px rgba(80,240,130,.55)) drop-shadow(0 0 11px rgba(60,220,110,.28));
+  transition:opacity .25s ease}
+.rimCurve path.on{display:inline}
+body.curveTurn #hand.myTurnAura .card{filter:none !important}
+body.curveTurn #hand.myTurnAura .card.dim{filter:brightness(.6) saturate(.7) !important}
+body.curveTurn #hand::before{display:none !important}
+body.curveTurn #hand.myTurnAura .card.playable{box-shadow:0 0 0 3px #7dff6b,0 0 20px rgba(125,255,107,.95),0 -4px 12px rgba(0,0,0,.45) !important}
+body.curveTurn .opp.turn{border-color:rgba(255,255,255,.15) !important;background:rgba(255,255,255,.07) !important;box-shadow:none !important;animation:none !important}
+body.curveTurn .opp.turn::before{display:none !important}
+body.curveTurn .opp.turn .nm{color:inherit !important}
+body.curveTurn .status.turnAura{box-shadow:none !important;background:none !important}
+body.auraOff .rimCurve{display:none !important}
+html.aoaBjSettingsOpen .rimCurve,#settings:not(.hidden) ~ * .rimCurve{visibility:hidden !important}
