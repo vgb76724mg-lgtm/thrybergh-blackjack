@@ -1,0 +1,20 @@
+/* ---- pickup1 (Gavin, 27 Dec 2026): very small soft glowing "pick up" text directly on the DRAW deck ----
+   Isolated layer: own file, own element (.pkNudge). No pill, no box, never catches taps. */
+#drawPile .pkNudge{
+  position:absolute;left:50%;bottom:9px;transform:translateX(-50%);
+  z-index:4;pointer-events:none;white-space:nowrap;
+  font-weight:800;font-size:11px;letter-spacing:.06em;line-height:1;
+  color:rgba(255,248,222,.96);
+  text-shadow:0 0 4px rgba(255,226,140,.95),0 0 9px rgba(255,210,110,.75),0 1px 2px rgba(0,0,0,.9);
+  opacity:0;
+}
+#drawPile .pkNudge.on{animation:pkNudgeGlow 4.2s ease both}
+#drawPile .pkNudge.pen{color:rgba(255,236,190,.98);text-shadow:0 0 4px rgba(255,190,90,.95),0 0 10px rgba(255,140,50,.75),0 1px 2px rgba(0,0,0,.9)}
+@keyframes pkNudgeGlow{
+  0%{opacity:0;transform:translateX(-50%) translateY(2px)}
+  10%{opacity:1;transform:translateX(-50%) translateY(0)}
+  35%{opacity:.82}50%{opacity:1}70%{opacity:.85}82%{opacity:1}
+  100%{opacity:0}
+}
+@media (prefers-reduced-motion:reduce){#drawPile .pkNudge.on{animation:pkNudgeStill 4.2s linear both}
+  @keyframes pkNudgeStill{0%{opacity:0}8%{opacity:1}90%{opacity:1}100%{opacity:0}}}
