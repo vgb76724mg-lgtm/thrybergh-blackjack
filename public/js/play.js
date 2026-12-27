@@ -62,7 +62,23 @@ const SFX = {
 const AOA = (() => { const a = window.AoaSfx; if (a) a.configure({ level: () => vol() }); return a || null; })();
 let aoaPenaltyFlip = 0;
 function aoaPlay(name, opts) { try { AOA && AOA.play(name, opts); } catch {} }
-try { AOA && AOA.bedStart({ gain: 0.17 }); } catch {} // favourite original Perp Boy tunes, gentle rotating loop
+// Interval-only music (Gavin, 27 Dec 2026): background tunes play only in the lobby / table setup and between hands
+// (hand over, before the next deal). Silent during active play. Voices, cards, bells, horns, whistles and SFX untouched.
+let aoaBedOn = false;
+function aoaMusicInterval() {
+  if (!lobby) return true; // entry / table setup screen
+  if (lobby.phase === "lobby" || lobby.phase === "over") return true;
+  if (game && game.phase === "over") return true; // between hands
+  return false; // dealt hand in play (play / suit)
+}
+function aoaSyncBed() {
+  if (!AOA) return;
+  try {
+    const want = aoaMusicInterval();
+    if (want && !aoaBedOn) { aoaBedOn = true; AOA.bedStart({ gain: 0.17 }); } // favourite original Perp Boy tunes, gentle rotating loop
+    else if (!want && aoaBedOn) { aoaBedOn = false; AOA.bedStop(); } // fades out cleanly (~0.6 s)
+  } catch {}
+}
 function aoaPenalty() { try { AOA && AOA.playAlternate("bjPenalty", "slideDown", "clown", { gain: 0.26, category: "penalty", cooldown: 6000 }); } catch {} }
 
 // ---------------- spoken table calls ----------------
@@ -1569,6 +1585,7 @@ function render() {
   if (inLobbyRoom) renderRoom();
   if (playing) { renderTable(); maybeOrgHint(); }
   else stopNudge();
+  aoaSyncBed();
 }
 
 function renderRoom() {
