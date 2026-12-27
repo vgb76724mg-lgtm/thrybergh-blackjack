@@ -182,7 +182,7 @@
     btn.style.setProperty("--aoaPzSize", Math.max(26, Math.min(48, Number(oc.size) || SIZE)) + "px");
     btn.style.setProperty("--aoaPzShim", SHIMMER_S + "s");
     btn.classList.toggle("noShim", !oc.shimmer);
-    btn.hidden = !shown() || !onGameScreen();
+    btn.hidden = !shown() || !onGameScreen() || settingsOpen();
     if (GAME === "pontoon" && !btn.hidden) avoidSeats();
   }
   // Pontoon: seats move up on short phones. Put the pause button in the first clear gap on the left edge:
@@ -209,6 +209,29 @@
   }
 
   // Only show on screens where play happens (hide on pure entry screens? keep on all phone screens of the game so back is reachable).
+  // Blackjack: while the Settings menu is open, nothing floats over it (pause button, pause card, gliding cards, nudges, sort coin) (JS47).
+  function settingsOpen() {
+    if (GAME !== "blackjack") return false;
+    var st = document.getElementById("settings");
+    return !!(st && !st.classList.contains("hidden") && !st.hidden);
+  }
+  var SETTINGS_COVER_CSS = "html.aoaBjSettingsOpen #aoaPauseBtn,html.aoaBjSettingsOpen #aoaPauseMenu,html.aoaBjSettingsOpen .flyCard,html.aoaBjSettingsOpen .dragGhost,html.aoaBjSettingsOpen .dragCue,html.aoaBjSettingsOpen #autoSortCoin,html.aoaBjSettingsOpen .asSoft,html.aoaBjSettingsOpen .asToken,html.aoaBjSettingsOpen #stallPill,html.aoaBjSettingsOpen .stallPill,html.aoaBjSettingsOpen #lapPill,html.aoaBjSettingsOpen .lapPill,html.aoaBjSettingsOpen .pkNudge,html.aoaBjSettingsOpen .raiseFlash,html.aoaBjSettingsOpen #aoaFriendPop,html.aoaBjSettingsOpen #aoaContactHelp{visibility:hidden!important;pointer-events:none!important}";
+  function syncSettings() {
+    if (GAME !== "blackjack") return;
+    var open = settingsOpen();
+    document.documentElement.classList.toggle("aoaBjSettingsOpen", open);
+    if (open && isOpen) closeMenu();
+    if (btn.hidden !== (!shown() || !onGameScreen() || open)) place();
+  }
+  function watchSettings() {
+    if (GAME !== "blackjack") return;
+    var st = document.getElementById("settings");
+    if (!st) return;
+    var css = document.createElement("style"); css.id = "aoaBjSettingsCoverCSS"; css.textContent = SETTINGS_COVER_CSS; document.head.appendChild(css);
+    new MutationObserver(syncSettings).observe(st, { attributes: true, attributeFilter: ["class", "hidden"] });
+    syncSettings();
+  }
+
   function onGameScreen() {
     if (GAME === "bingoTicket") { var g = document.getElementById("gameScreen"); return !!(g && !g.hidden); } // join screen: no pause button over the title
     return true;
@@ -242,7 +265,7 @@
   }
 
   function openMenu() {
-    if (isOpen) return; isOpen = true;
+    if (isOpen || settingsOpen()) return; isOpen = true;
     buildMenu();
     menu.hidden = false;
     if (isSolo()) { pausedSolo = true; holdTimers(); serverPause(true); }
@@ -329,7 +352,7 @@
 
   function boot() {
     document.body.appendChild(btn); document.body.appendChild(menu);
-    place(); hideDupes();
+    place(); hideDupes(); watchSettings();
     NAT.si.call(window, function () { hideDupes(); if (btn.hidden === shown()) place(); if (GAME === "pontoon" && !btn.hidden) avoidSeats(); }, 1500);
     window.addEventListener("resize", place);
   }
