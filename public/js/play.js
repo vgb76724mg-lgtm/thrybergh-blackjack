@@ -2223,6 +2223,9 @@ $("ownSave").onclick = () => {
   try { localStorage.setItem("aoa_owner_phone_v1", "true"); } catch {}
 };
 
+// In-game join QR / text link (JS47): this table's current room, or the Hub if not at a table.
+window.__aoaJoinLink = () => (roomCode ? { url: location.origin + "/play?room=" + roomCode, inRoom: true } : { url: "", inRoom: false });
+
 // ---------------- boot ----------------
 syncPrefUI();
 updateSortBtn();

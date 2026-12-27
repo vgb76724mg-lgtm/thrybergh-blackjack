@@ -335,7 +335,34 @@ wss.on("connection", (ws) => {
       if (m.type === "join") {
         const r = rooms.get(String(m.code || "").toUpperCase().trim());
         if (!r) return err("No room with that code");
-        if (r.phase !== "lobby") return send(ws, { type: "joinClosed", code: r.code });
+        // In-game join QR (JS47): a friend scanning a player's QR mid-game joins this same table.
+        // They take over a house bot's seat and its cards, so the hand carries on undisturbed. With no bot left,
+        // they sit down straight away and are dealt in from the next hand.
+        if (r.phase !== "lobby") {
+          if (r.players.filter((p) => !p.isBot).length >= 7) return err("Room is full");
+          if (r.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) name = name.slice(0, 14) + " " + (r.players.length + 1);
+          const bot = r.game && r.game.phase !== "over" ? r.players.find((p) => p.isBot) : null;
+          room = r;
+          if (bot) {
+            const gi = r.game.players.findIndex((q) => q.id === bot.id);
+            me = bot; bot.isBot = false; bot.name = name; bot.owner = !!owner; bot.connected = true; bot.ws = ws;
+            bot.avatar = PLAYER_AVATARS[r.players.indexOf(bot) % PLAYER_AVATARS.length];
+            bot.token = Math.random().toString(36).slice(2);
+            if (gi >= 0) { const gp = r.game.players[gi]; gp.isBot = false; gp.name = name; gp.avatar = bot.avatar; gp.connected = true; }
+          } else {
+            if (r.players.length >= 7) return err("Room is full");
+            me = addHuman(r, name, owner); me.ws = ws;
+            if (r.game && r.game.phase !== "over") {
+              // No house bot to take over: sit down with a fresh hand from the draw pile; the current turn is untouched.
+              r.game.players.push({ id: me.id, name: me.name, isBot: false, avatar: me.avatar, hand: [], called: false, connected: true });
+              const gp = r.game.players[r.game.players.length - 1];
+              const n = Math.max(1, Math.min(r.game.settings.startingCards || 7, r.game.draw.length));
+              for (let k = 0; k < n; k++) gp.hand.push(r.game.draw.pop());
+            }
+          }
+          send(ws, { type: "joined", code: room.code, token: me.token, id: me.id });
+          broadcast(room); return;
+        }
         if (r.players.filter((p) => !p.isBot).length >= 7) return err("Room is full");
         if (r.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) name = name.slice(0, 14) + " " + (r.players.length + 1);
         room = r; me = addHuman(room, name, owner); me.ws = ws;
