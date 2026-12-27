@@ -341,12 +341,30 @@ function sortHand(mode) {
     return RANK_IDX[x.rank] - RANK_IDX[y.rank] || SUIT_IDX[x.suit] - SUIT_IDX[y.suit];
   });
 }
+// v22: big-hand Sort pill (Gavin, 26 Dec 2026) — only shows on 12+ cards, plain "Sort" label
+const SORT_SHOW_AT = 12;
 function updateSortBtn() {
-  $("sortBtn").textContent = sortMode === "suit" ? "Sort: Suit ♠♥♦♣" : sortMode === "rank" ? "Sort: Rank 7·7·7" : "Sort: My order";
-  $("sortBtn").dataset.mode = sortMode;
+  const b = $("sortBtn");
+  const big = handOrder.length >= SORT_SHOW_AT;
+  b.textContent = "Sort";
+  b.dataset.mode = sortMode;
+  b.classList.toggle("hidden", !big);
+  b.setAttribute("aria-label", sortMode === "suit" ? "Sort hand by rank" : "Sort hand by suit");
+  if (big) maybeSortHint();
+}
+let sortHintShown = false;
+// first time the Sort pill appears on this phone: a quiet ~2s glisten pulse on the pill itself, no text
+function maybeSortHint() {
+  if (sortHintShown) return;
+  try { if (localStorage.getItem("ubj.sortHint.v1") === "1") { sortHintShown = true; return; } localStorage.setItem("ubj.sortHint.v1", "1"); } catch {}
+  sortHintShown = true;
+  const b = $("sortBtn");
+  b.classList.add("sortNudge");
+  setTimeout(() => b.classList.remove("sortNudge"), 2200);
 }
 $("sortBtn").onclick = () => {
   knock(); SFX.tick();
+  // already tidy by suit -> switch to rank; otherwise (rank or own order) -> tidy by suit
   sortMode = sortMode === "suit" ? "rank" : "suit";
   leftPack = false;
   try { localStorage.setItem("ubj.sort.v1", JSON.stringify(sortMode)); } catch {}
@@ -1131,6 +1149,7 @@ function layoutHand() {
   });
   for (const el of existing.values()) { if (el.classList.contains("gapSlot")) continue; el.remove(); }
   $("handCount").textContent = n + (n === 1 ? " card" : " cards");
+  updateSortBtn();
   if (defenceSheenOn) paintDefenceSheen();
   if (hintStage >= 2) applyPossibilities();
   const one = selected.length === 1;
