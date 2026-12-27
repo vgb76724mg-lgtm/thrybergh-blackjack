@@ -1,7 +1,7 @@
 // UK Black Jack — phone client (Arcades on Acid, JS47).
 import {
   SUITS, SUIT_NAMES, SUIT_SYMBOLS, RANKS, isReservedName, cleanName,
-} from "/shared/engine.js?v=round1";
+} from "/shared/engine.js?v=pile2";
 
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -15,10 +15,11 @@ function safeJSON(s, d) { try { const v = JSON.parse(s); return v == null ? d : 
 function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch {} }
 let ownerPin = null;
 
-// ---------------- haptics (iOS 17.4+ hidden checkbox switch + Android vibrate), quiet below 50% volume ----------------
+// ---------------- haptics (iOS 17.4+ hidden checkbox switch + Android vibrate), silent at or below 50% volume ----------------
 let hapLast = 0;
 function knock() {
-  if (!prefs.haptic || !prefs.sound || prefs.vol < 50) return;
+  // Gavin (26 Dec 2026): silent at or below 50% volume (was < 50, so it still knocked at exactly 50%).
+  if (!prefs.haptic || !prefs.sound || !(prefs.vol > 50)) return;
   const n = performance.now(); if (n - hapLast < 50) return; hapLast = n;
   let v = false;
   try { if (navigator.vibrate) v = !!navigator.vibrate(35); } catch {}
@@ -79,7 +80,8 @@ function aoaSyncBed() {
     else if (!want && aoaBedOn) { aoaBedOn = false; AOA.bedStop(); } // fades out cleanly (~0.6 s)
   } catch {}
 }
-function aoaPenalty() { try { AOA && AOA.playAlternate("bjPenalty", "slideDown", "clown", { gain: 0.26, category: "penalty", cooldown: 6000 }); } catch {} }
+// Whistles swapped for a soft knock (Gavin, 27 Dec 2026): slide-down whistle no longer used.
+function aoaPenalty() { try { if (window.BjLaps) window.BjLaps.softKnock(1); } catch {} }
 
 // ---------------- spoken table calls ----------------
 let lastSpeak = 0;
@@ -99,6 +101,8 @@ let selected = []; // ids in tap order
 let handOrder = []; // ids in the player's own arrangement
 let sortMode = safeJSON(localStorage.getItem("ubj.sort.v1"), "suit");
 let seenSeq = 0, lastTop = null, lastSuit = null;
+// pilefix: while a played card glides, keep the previous pile card and the previous turn glow/text until it lands (visual only).
+let pileShown = null, turnShown = null, statusShown = null, landHold = null, landTimer = null;
 let pendingJoin = null;
 let rejoinFallback = null; // { roomParam } used if saved seat cannot be restored
 let leftOnPurpose = false;
@@ -202,7 +206,7 @@ function noteStakeRaise(n) {
   if (n > stakeRaiseSeen) {
     stakeRaiseSeen = n;
     raiseFlash();
-    aoaPlay("slideUp", { gain: 0.28, category: "raise", cooldown: 5000 });
+    if (window.BjLaps) window.BjLaps.softKnock(1); // was the slide-up whistle
   } else stakeRaiseSeen = n;
 }
 function raiseFlash() {
@@ -302,8 +306,8 @@ $("joinBtn").onclick = () => {
 $("codeIn").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); });
 $("botPlus").onclick = () => { knock(); send({ type: "addBot" }); };
 $("botMinus").onclick = () => { knock(); send({ type: "removeBot" }); };
-$("startBtn").onclick = () => { knock(); SFX.shuffle(); send({ type: "start" }); };
-$("againBtn").onclick = () => { knock(); SFX.shuffle(); selected = []; send({ type: "start" }); };
+$("startBtn").onclick = () => { knock(); if (!(window.BjLaps && window.BjLaps.cfg.deal)) SFX.shuffle(); send({ type: "start" }); };
+$("againBtn").onclick = () => { knock(); if (!(window.BjLaps && window.BjLaps.cfg.deal)) SFX.shuffle(); selected = []; send({ type: "start" }); };
 function leave() {
   leftOnPurpose = true;
   send({ type: "leave" });
@@ -614,13 +618,9 @@ function showNudgeNow() {
   if (!game || !game.canPlay || game.phase !== "play") return;
   const deck = $("drawPile");
   if (skipLive()) { hideNudgeVisual(); return; } // counter-8: no pill/glow on the DRAW deck; the status line + MISS TURN button say it
-  if (deck) {
-    deck.classList.remove("pickNudge");
-    void deck.offsetWidth;
-    deck.classList.add("pickNudge");
-  }
   const el = $("deckNudge");
-  if (el) { el.textContent = nudgeCopy(game); el.classList.remove("hidden"); }
+  // removed (Gavin, 27 Dec 2026): the dark "Pick up N card(s)" pill under the deck and its idle deck ring.
+  if (el) { el.textContent = ""; el.classList.add("hidden"); }
 }
 function armIdleNudge() {
   clearNudgeTimer();
@@ -740,7 +740,7 @@ function playSelected() {
   }
   notePlayerActed();
   resetAssist();
-  knock(); SFX.slap();
+  knock(); if (!(window.CardSfx && window.CardSfx.playCard())) SFX.slap();
   const msg = { type: "play", ids: selected.slice() };
   send(msg);
   selected = [];
@@ -758,7 +758,7 @@ function doPickUp() {
   if (!game || !game.canPlay) return;
   notePlayerActed(); stopNudge(); knock();
   if (skipLive()) return; // facing an 8: the DRAW deck does nothing — only the MISS TURN button misses the go
-  SFX.draw(); selected = []; send({ type: "pickup" });
+  if (!(window.CardSfx && window.CardSfx.pickup(1))) SFX.draw(); selected = []; send({ type: "pickup" });
 }
 function doMissTurn() {
   if (!skipLive()) return;
@@ -1428,7 +1428,7 @@ function dropBunch(gap) {
   clearGap();
   knock(); SFX.tick();
   if (many) setTimeout(() => SFX.tick(), 80);
-  SFX.shuffle();
+  if (!(window.CardSfx && window.CardSfx.play("deal"))) SFX.shuffle();
   layoutHand(); updateControls();
 }
 function cancelBunch() { stopEdgeScroll(); bunch = null; clearGap(); layoutHand(); updateControls(); }
@@ -1445,7 +1445,7 @@ function pinchGather() {
   handOrder = rest;
   if (changed) { sortMode = "custom"; updateSortBtn(); }
   selected = [];
-  knock(); SFX.tick(); setTimeout(() => SFX.tick(), 80); SFX.shuffle();
+  knock(); SFX.tick(); setTimeout(() => SFX.tick(), 80); if (!(window.CardSfx && window.CardSfx.play("deal"))) SFX.shuffle();
   layoutHand(); updateControls();
 }
 function maybePinchHint() {
@@ -1743,6 +1743,7 @@ function render() {
   document.querySelector("#lobby .lobbyCard").classList.toggle("hidden", !!inLobbyRoom);
   $("whoLine").textContent = "Hi " + (myName() || "there") + "! 👋";
   if (inLobbyRoom) renderRoom();
+  if (inLobbyRoom && window.BjLaps && window.BjLaps.watchTurn) window.BjLaps.watchTurn(null, false, lobby);
   if (playing) { renderTable(); maybeOrgHint(); }
   else stopNudge();
   aoaSyncBed();
@@ -1789,8 +1790,25 @@ if ($("stakePills")) $("stakePills").addEventListener("click", (e) => {
 });
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
+function beginLandHold(g) {
+  const evs = (g.events || []).filter((e) => e.n > seenSeq);
+  if (!seenSeq || !evs.length) return;
+  const plays = evs.filter((e) => e.type === "play" && (e.cards || []).length);
+  if (!plays.length || !pileShown) return;
+  const ms = window.BjLaps ? window.BjLaps.glideMs() : PLACE_MS;
+  const last = plays[plays.length - 1];
+  const total = ms + ((last.cards || []).length - 1) * PLACE_STEP_MS;
+  landHold = true;
+  clearTimeout(landTimer);
+  landTimer = setTimeout(() => {
+    landHold = null;
+    if (game && lobby && lobby.phase !== "lobby") renderTable();
+  }, total);
+}
 function renderTable() {
   const g = game;
+  if (window.BjLaps && window.BjLaps.watchTurn) window.BjLaps.watchTurn(g, false, lobby);
+  beginLandHold(g);
   syncOrder();
   settleWallet();
   paintPot();
@@ -1799,17 +1817,21 @@ function renderTable() {
   $("opponents").innerHTML = g.players.map((p, i) => {
     if (i === g.you) return "";
     const vuln = (g.vulnerables || []).some((v) => v.idx === i);
-    return '<div class="opp' + (g.turn === i && g.phase !== "over" ? " turn" : "") + '" data-idx="' + i + '"><div class="av">' + p.avatar + '</div><div class="nm">' + esc(p.name) + '</div><div class="backs"><span class="miniBack"></span><span class="cnt">' + p.count + "</span></div>" +
+    const shownTurn = landHold && turnShown != null ? turnShown : g.turn;
+    return '<div class="opp' + (shownTurn === i && g.phase !== "over" ? " turn" : "") + '" data-idx="' + i + '"><div class="av">' + p.avatar + '</div><div class="nm">' + esc(p.name) + '</div><div class="backs"><span class="miniBack"></span><span class="cnt">' + p.count + "</span></div>" +
       (p.count === 1 ? '<span class="lc">' + (vuln ? "NO CALL!" : "LAST CARD!") + "</span>" : "") + "</div>";
   }).join("");
   applyActed();
   // piles
-  if (g.top) {
+  if (g.top && landHold && pileShown) {
+    paintCard($("topCard"), pileShown);
+  } else if (g.top) {
     const changed = lastTop && lastTop !== g.top.id;
     if (g.top.rank === "A" && g.activeSuit) paintCard($("topCard"), { id: g.top.id, rank: "A", suit: g.activeSuit });
     else paintCard($("topCard"), g.top);
     if (changed) { const t = $("topCard"); t.classList.remove("slap"); void t.offsetWidth; t.classList.add("slap"); }
     lastTop = g.top.id;
+    pileShown = g.top.rank === "A" && g.activeSuit ? { id: g.top.id, rank: "A", suit: g.activeSuit } : { id: g.top.id, rank: g.top.rank, suit: g.top.suit };
   }
   // v15: no suit pill under the PILE. A played Ace is drawn as the chosen suit right on the card.
   lastSuit = g.activeSuit;
@@ -1905,7 +1927,7 @@ function updateControls() {
   lb.innerHTML = p.count === 1 && p.lastCard ? "CALLED<br>✓" : "LAST<br>CARD!";
 
   const catchable = (g.vulnerables || []).filter((v) => v.idx !== g.you);
-  $("catchBtn").classList.toggle("hidden", !(catchable.length && g.settings.lastCardPenalty));
+  $("catchBtn").classList.add("hidden"); // early catching removed (27 Dec 2026)
 
   const st = $("status");
   let txt = "";
@@ -1927,14 +1949,32 @@ function updateControls() {
   } else { txt = g.players[g.turn].name + "'s turn…"; if (g.pending && g.pending.type === "skip" && g.pending.count > 0) txt = g.players[g.turn].name + " faces an 8…"; }
   if (!myTurn) st.classList.remove("your");
   st.textContent = txt;
-  if (catchable.length) st.textContent = g.players[catchable[0].idx].name + " didn't call LAST CARD — tap CATCH!";
+  if (vulnMe && g.settings.lastCardPenalty && g.phase !== "over") st.textContent = (myTurn ? "" : txt + " · ") + "Call LAST CARD before your turn comes back!";
+  else if (catchable.length && g.settings.lastCardPenalty) st.textContent = txt + " · " + g.players[catchable[0].idx].name + " hasn't called LAST CARD yet";
+  st.classList.toggle("turnAura", !!(myTurn && g.phase !== "over"));
+  // turn4 (Gavin, 27 Dec 2026): always say whose turn it is, even when the status line gives instructions
+  // aura5: slight green aura round the local player's own hand at the bottom while it is their turn
+  const handEl = document.getElementById("hand");
+  if (handEl) {
+    const heldIdx = landHold && turnShown != null ? turnShown : (g.phase === "suit" ? g.awaitingSuit : g.turn);
+    handEl.classList.toggle("myTurnAura", !!g && g.phase !== "over" && heldIdx === g.you);
+  }
+  if (landHold && statusShown) {
+    st.textContent = statusShown.text;
+    st.classList.toggle("your", statusShown.your);
+    st.classList.toggle("turnAura", statusShown.aura);
+  } else {
+    statusShown = { text: st.textContent, your: st.classList.contains("your"), aura: st.classList.contains("turnAura") };
+    turnShown = g.phase === "suit" ? g.awaitingSuit : g.turn;
+  }
   syncNudge();
   syncDefenceSheen();
 }
 
 function flash(text) {
   const f = $("flash"); f.textContent = text; f.classList.remove("hidden");
-  clearTimeout(flash.t); flash.t = setTimeout(() => f.classList.add("hidden"), 1500);
+  f.style.animation = "none"; void f.offsetWidth; f.style.animation = "";
+  clearTimeout(flash.t); flash.t = setTimeout(() => f.classList.add("hidden"), 2200);
 }
 
 
@@ -1951,8 +1991,8 @@ function placeGhostSuit(ghost) {
 }
 
 // ---- v23: readable card placement + who-did-what action callout (Gavin, 26 Dec 2026) ----
-const PLACE_MS = 500;
-const PLACE_STEP_MS = 500;
+const PLACE_MS = 1250; // default; player/owner dial 1.0–1.5 s (BjLaps)
+const PLACE_STEP_MS = 220;
 const CALLOUT_MS = 1400;
 let calloutTimer = null;
 let actedIdx = null;
@@ -2022,13 +2062,18 @@ function flyCardToPile(id, fromIdx, suitOverride) {
   fly.style.height = h + "px";
   fly.style.left = (cx - w / 2) + "px";
   fly.style.top = (cy - h / 2) + "px";
+  // keep the whole card on screen at the start, still coming from that player's direction
+  sx = Math.max(w / 2 + 4, Math.min(window.innerWidth - w / 2 - 4, sx));
+  sy = Math.max(h / 2 + 4, Math.min(window.innerHeight - h / 2 - 4, sy));
   const dx = sx - cx;
   const dy = sy - cy;
   fly.style.setProperty("--fx", dx.toFixed(1) + "px");
   fly.style.setProperty("--fy", dy.toFixed(1) + "px");
   fly.setAttribute("aria-hidden", "true");
   document.body.appendChild(fly);
-  pileAnimTimers.push(setTimeout(() => fly.remove(), PLACE_MS + 60));
+  const ms = window.BjLaps ? window.BjLaps.glideMs() : PLACE_MS;
+  fly.style.animationDuration = ms + "ms";
+  pileAnimTimers.push(setTimeout(() => fly.remove(), ms + 80));
 }
 function animatePlacement(e, g) {
   const cards = (e.cards || []).slice();
@@ -2064,31 +2109,32 @@ function aoaWinSound(g) {
 }
 function handleEvents(g) {
   const evs = (g.events || []).filter((e) => e.n > seenSeq);
-  if (!seenSeq && evs.length) { seenSeq = g.seq; if (evs.some((e) => e.type === "deal")) { SFX.shuffle(); aoaPlay("bell", { gain: 0.26 }); } return; }
+  if (!seenSeq && evs.length) { seenSeq = g.seq; if (evs.some((e) => e.type === "deal")) { if (window.BjLaps && window.BjLaps.cfg.deal) window.BjLaps.dealSounds(21); else SFX.shuffle(); } return; }
   for (const e of evs) {
     seenSeq = Math.max(seenSeq, e.n);
     const who = e.idx != null && g.players[e.idx] ? g.players[e.idx].name : "";
+    const lapVoiced = window.BjLaps ? window.BjLaps.onEvent(e, g) : false;
     if (e.type === "play") {
-      SFX.slap();
+      if (e.idx === g.you && window.CardSfx) { /* own card already sounded on tap */ } else if (!(window.CardSfx && window.CardSfx.playCard())) SFX.slap();
       animatePlacement(e, g);
       showActionCallout(playCalloutText(e, g));
       markActed(e.idx);
       const cards = e.cards || [];
       const last = cards[cards.length - 1] || "";
       const rank = last.slice(0, -1);
-      if (rank === "2" && e.pending) { flash("+" + e.pending.count); speak("Pick up " + e.pending.count + "!"); }
-      if (rank === "J" && e.pending && e.pending.type === "black") { flash("BLACK JACK! +" + e.pending.count); SFX.siren(); speak("Pick up " + (e.pending.count === 7 ? "seven" : e.pending.count) + "!"); }
-      if (rank === "8" && e.pending && e.pending.type === "skip") { flash(e.pending.count > 1 ? "MISS A GO ×" + e.pending.count : "MISS A GO!"); SFX.skip(); speak("Miss a go!"); }
+      if (rank === "2" && e.pending) { flash("+" + e.pending.count); if (!lapVoiced) speak("Pick up " + e.pending.count + "!"); }
+      if (rank === "J" && e.pending && e.pending.type === "black") { flash("BLACK JACK! +" + e.pending.count); if (window.BjLaps) window.BjLaps.softKnock(1); else SFX.siren(); if (!lapVoiced) speak("Pick up " + (e.pending.count === 7 ? "seven" : e.pending.count) + "!"); }
+      if (rank === "8" && e.pending && e.pending.type === "skip") { flash(e.pending.count > 1 ? "MISS A GO ×" + e.pending.count : "MISS A GO!"); SFX.skip(); if (!lapVoiced) speak("Miss a turn!"); }
     } else if (e.type === "cancel") { flash("CANCELLED!"); speak("Cancelled!"); }
-    else if (e.type === "skip") { flash("SKIPPED!"); SFX.skip(); speak("Miss a go!"); }
-    else if (e.type === "miss") { flash("MISSED A GO!"); SFX.skip(); if (e.idx === g.you) speak("Missed a go!"); showActionCallout((who || "Player") + " missed a go" + (e.left > 0 ? " · " + e.left + " still to miss" : "")); markActed(e.idx); }
+    else if (e.type === "skip") { flash("SKIPPED!"); SFX.skip(); if (!lapVoiced) speak("Miss a turn!"); }
+    else if (e.type === "miss") { flash("MISSED A GO!"); if (!lapVoiced && e.idx === g.you) speak("Missed a turn!"); showActionCallout((who || "Player") + " missed a go" + (e.left > 0 ? " · " + e.left + " still to miss" : "")); markActed(e.idx); }
     else if (e.type === "suit") { flash(SUIT_SYMBOLS[e.suit] + " " + SUIT_NAMES[e.suit].toUpperCase()); speak(SUIT_NAMES[e.suit] + "!"); showActionCallout((who || "Player") + " changed suit to " + SUIT_SYMBOLS[e.suit]); markActed(e.idx); }
-    else if (e.type === "pickup") { SFX.draw(); if (e.stack || (e.count || 0) >= 2) aoaPenalty(); if (e.stack >= 7) flash(who + " +" + e.count); showActionCallout((who || "Player") + " picked up " + e.count); markActed(e.idx); }
-    else if (e.type === "lastcard") { flash("LAST CARD!"); speak("Last card!"); aoaPlay("refWhistle", { gain: 0.30, category: "lastcard", cooldown: 6000 }); }
-    else if (e.type === "caught") { flash("CAUGHT! +2"); SFX.siren(); speak("Caught you! Pick up two!"); aoaPenalty(); }
+    else if (e.type === "pickup") { if (e.idx === g.you && window.CardSfx) { /* own pick-up already sounded on tap */ } else if (!(window.CardSfx && window.CardSfx.pickup(e.count))) SFX.draw(); if ((e.stack || (e.count || 0) >= 2) && !lapVoiced) aoaPenalty(); if (e.stack >= 7) flash(who + " +" + e.count); showActionCallout((who || "Player") + " picked up " + e.count); markActed(e.idx); }
+    else if (e.type === "lastcard") { flash("LAST CARD!"); if (!lapVoiced) speak("Last card!"); if (!window.BjLaps) SFX.tick(); }
+    else if (e.type === "caught") { const msg = e.stacked ? "NO LAST CARD — PICK UP " + e.drew : "NO LAST CARD! +2"; flash(msg); if (!window.BjLaps) SFX.tick(); if (!lapVoiced) speak(e.stacked ? "No Last Card! Pick up " + e.drew + "!" : "No Last Card! Pick up two!"); showActionCallout((who || "Player") + (e.stacked ? " didn't call Last Card · picked up " + e.drew : " didn't call Last Card · picked up 2")); }
     else if (e.type === "win") { SFX.win(); speak(e.idx === g.you ? "You win!" : who + " wins!"); aoaWinSound(g); }
-    else if (e.type === "reshuffle") { SFX.shuffle(); }
-    else if (e.type === "deal") { SFX.shuffle(); selected = []; handOrder = []; lastTop = null; aoaPlay("bell", { gain: 0.26 }); }
+    else if (e.type === "reshuffle") { if (!(window.BjLaps && window.BjLaps.cfg.deal)) SFX.shuffle(); }
+    else if (e.type === "deal") { if (!(window.BjLaps && window.BjLaps.cfg.deal)) SFX.shuffle(); selected = []; handOrder = []; lastTop = null; landHold = null; clearTimeout(landTimer); aoaPlay("bell", { gain: 0.26 }); }
   }
 }
 
@@ -2222,3 +2268,30 @@ window.__ubj = { get game() { return game; }, get lobby() { return lobby; }, get
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && tapped) request(); });
   window.__aoaKeepAwake = { request, held: () => !!(lock && !lock.released) };
 })();
+
+
+// ---- turn4: persistent "whose turn" label (phone) ----
+function paintTurnWho(g, heldTurn) {
+  let el = document.getElementById("turnWho");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "turnWho";
+    el.className = "turnWho";
+    el.setAttribute("data-testid", "turn-who");
+    const opp = document.getElementById("opponents");
+    if (opp && opp.parentNode) opp.parentNode.insertBefore(el, opp.nextSibling);
+    else document.body.appendChild(el);
+  }
+  let txt = "", mine = false;
+  if (!g || g.phase === "over") txt = "";
+  else {
+    let idx = g.phase === "suit" ? g.awaitingSuit : g.turn;
+    if (heldTurn != null) idx = heldTurn;
+    mine = idx === g.you;
+    const nm = g.players[idx] ? g.players[idx].name : "Player";
+    txt = (mine ? "Your turn" : nm + "’s turn") + (g.phase === "suit" ? " · picking a suit" : "");
+  }
+  el.textContent = txt;
+  el.classList.toggle("hidden", !txt);
+  el.classList.toggle("mine", mine);
+}

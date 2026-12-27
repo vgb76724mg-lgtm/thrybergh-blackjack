@@ -90,7 +90,7 @@ test("Ace is wild on any card and chooser sets the suit", () => {
 });
 
 test("2s: pick up 2 and stack 2/4/6/8", () => {
-  const g = rig({ hands: [["2D", "KC"], ["2S", "3H"], ["2H", "2C", "4S"], ["5H", "6H"]], top: "7D" });
+  const g = rig({ hands: [["2D", "KC", "9C"], ["2S", "3H", "9H"], ["2H", "2C", "4S"], ["5H", "6H"]], top: "7D" });
   assert.equal(playCards(g, 0, ["2D"]).ok, true);
   assert.deepEqual(g.pending, { type: "two", count: 2 });
   assert.equal(playCards(g, 1, ["3H"]).ok, false, "cannot play normal card on a 2 stack");
@@ -114,7 +114,7 @@ test("2 stack: a player holding no 2 picks up the stack", () => {
 });
 
 test("8: next player faces the miss-a-turn and misses it (no card drawn); 2 players = go again", () => {
-  let g = rig({ hands: [["8D", "KC"], ["3H", "4H"], ["5S", "6S"]], top: "7D" });
+  let g = rig({ hands: [["8D", "KC", "9C"], ["3H", "4H"], ["5S", "6S"]], top: "7D" });
   playCards(g, 0, ["8D"]);
   assert.equal(g.turn, 1);
   assert.deepEqual(g.pending, { type: "skip", count: 1 });
@@ -123,6 +123,7 @@ test("8: next player faces the miss-a-turn and misses it (no card drawn); 2 play
   assert.equal(g.turn, 2);
   assert.deepEqual(g.pending, { type: null, count: 0 });
   g = rig({ hands: [["8D", "KC"], ["3H", "4H"]], top: "7D" });
+  callLastCard(g, 0);
   playCards(g, 0, ["8D"]);
   assert.equal(g.turn, 1);
   pickUp(g, 1); // tapping the draw pile while facing an 8 = miss the turn
@@ -185,14 +186,13 @@ test("Last Card: calling it keeps you safe", () => {
   assert.equal(g.players[0].hand.length, 1);
 });
 
-test("Last Card: CATCH gives +2", () => {
+test("Last Card: no early CATCH — window stays open", () => {
   const g = rig({ hands: [["5D", "KC"], ["3H", "4H"]], top: "7D" });
   playCards(g, 0, ["5D"]);
   assert.ok(g.vulnerable.length && g.vulnerable[0].idx === 0);
-  assert.equal(catchLastCard(g, 0).ok, false, "can't catch yourself");
-  assert.equal(catchLastCard(g, 1).ok, true);
-  assert.equal(g.players[0].hand.length, 3);
-  assert.equal(g.vulnerable.length, 0);
+  assert.equal(catchLastCard(g, 1).ok, false);
+  assert.equal(g.players[0].hand.length, 1, "catching no longer draws");
+  assert.equal(g.vulnerable.length, 1);
 });
 
 test("Last Card: calling after the drop but before the catch is safe", () => {
@@ -204,11 +204,68 @@ test("Last Card: calling after the drop but before the catch is safe", () => {
   assert.equal(g.players[0].hand.length, 1);
 });
 
-test("Last Card: missed call is caught when the next turn finishes", () => {
-  const g = rig({ hands: [["5D", "KC"], ["3H", "4D"], ["6S", "6H"]], top: "7D" });
+test("Last Card: missed call stays open after the next player, +2 only when the turn comes back", () => {
+  const g = rig({ hands: [["5D", "KC"], ["3H", "4D", "9H"], ["6S", "6H", "9S"]], top: "7D" });
   playCards(g, 0, ["5D"]);
   playCards(g, 1, ["4D"]);
-  assert.equal(g.players[0].hand.length, 3, "+2 penalty");
+  assert.equal(g.players[0].hand.length, 1, "no early penalty");
+  assert.equal(g.turn, 2);
+  pickUp(g, 2);
+  assert.equal(g.players[0].hand.length, 3, "+2 when turn comes back");
+  assert.equal(g.turn, 1, "turn passes on");
+  assert.equal(g.vulnerable.length, 0);
+});
+
+test("Last Card: calling before the turn comes back keeps the card playable", () => {
+  const g = rig({ hands: [["5D", "KD"], ["3H", "4D", "9H"], ["6S", "6H", "9S"]], top: "7D" });
+  playCards(g, 0, ["5D"]);
+  playCards(g, 1, ["4D"]);
+  callLastCard(g, 0);
+  pickUp(g, 2);
+  assert.equal(g.players[0].hand.length, 1);
+  assert.equal(g.turn, 0);
+  assert.equal(playCards(g, 0, ["KD"]).ok, true);
+});
+
+test("Last Card: two players — penalty lands when the turn returns", () => {
+  const g = rig({ hands: [["5D", "KC"], ["3H", "4D", "9H"]], top: "7D" });
+  playCards(g, 0, ["5D"]);
+  assert.equal(g.players[0].hand.length, 1);
+  pickUp(g, 1);
+  assert.equal(g.players[0].hand.length, 3);
+  assert.equal(g.turn, 1);
+});
+
+test("Last Card: pending 2s are not doubled", () => {
+  const g = rig({ hands: [["5D", "KC"], ["2D", "4H", "9H"], ["6S", "6H", "9S"]], top: "7D" });
+  playCards(g, 0, ["5D"]);
+  playCards(g, 1, ["2D"]);
+  assert.equal(g.turn, 2);
+  assert.equal(g.pending.count, 2);
+  pickUp(g, 2); // player 2 takes the +2 stack, turn comes back to 0
+  assert.equal(g.players[0].hand.length, 3, "took the pending +2 only, no extra +2");
+  assert.equal(g.pending.count, 0);
+  assert.equal(g.turn, 1, "turn passes on");
+});
+
+test("Last Card: facing a Black Jack takes the stack, not stack +2", () => {
+  const g = rig({ hands: [["5D", "KC"], ["JD", "4H", "9H"], ["JS", "6H", "9S"]], top: "7D" });
+  playCards(g, 0, ["5D"]);
+  playCards(g, 1, ["JD"]);
+  playCards(g, 2, ["JS"]);
+  assert.equal(g.players[0].hand.length, 1 + 7, "Black Jack stack only");
+  assert.equal(g.pending.count, 0);
+  assert.equal(g.turn, 1);
+});
+
+test("Last Card: facing an 8 serves the miss and adds +2", () => {
+  const g = rig({ hands: [["5D", "KC"], ["4D", "4H", "9H"], ["8D", "6H", "9S"]], top: "7D" });
+  playCards(g, 0, ["5D"]);
+  playCards(g, 1, ["4D"]);
+  playCards(g, 2, ["8D"]);
+  assert.equal(g.players[0].hand.length, 3);
+  assert.equal(g.pending.type, null);
+  assert.equal(g.turn, 1);
 });
 
 test("Last Card penalty can be switched off", () => {

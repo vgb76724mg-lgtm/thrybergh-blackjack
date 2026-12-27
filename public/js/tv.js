@@ -1,5 +1,5 @@
 // Thrybergh Blackjack — TV spectator table (JS47). Never shows private hands.
-import { SUIT_SYMBOLS } from "/shared/engine.js?v=round1";
+import { SUIT_SYMBOLS } from "/shared/engine.js?v=pile2";
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const roomParam = (qs.get("room") || "").toUpperCase();
@@ -34,6 +34,8 @@ function connect() {
       code = lobby.code;
       if (!roomParam && code) history.replaceState(null, "", "/tv?room=" + code);
       render();
+      tvFlights(game);
+      tvLapPills(game);
     }
   };
   ws.onclose = () => setTimeout(connect, 1200);
@@ -41,8 +43,16 @@ function connect() {
 
 function paintPile() {
   const el = $("tvPile");
-  if (!game || !game.top) { el.textContent = ""; el.className = "tvCard"; return; }
+  if (!game || !game.top) { el.textContent = ""; el.className = "tvCard"; tvPileShown = null; return; }
+  if (tvHold && tvPileShown) {
+    const hs = tvPileShown.suit;
+    el.className = "tvCard" + (hs === "H" || hs === "D" ? " red" : "");
+    el.innerHTML = '<span class="pip">' + tvPileShown.rank + (SUIT_SYMBOLS[hs] || "") + "</span><span>" + (SUIT_SYMBOLS[hs] || "") + "</span>";
+    return;
+  }
   const suit = game.top.rank === "A" && game.activeSuit ? game.activeSuit : game.top.suit;
+  tvPileShown = { rank: game.top.rank, suit };
+  tvTurnShown = game.phase === "suit" ? game.awaitingSuit : game.turn;
   const red = suit === "H" || suit === "D";
   const sym = SUIT_SYMBOLS[suit] || "";
   const rank = game.top.rank;
@@ -52,6 +62,8 @@ function paintPile() {
 
 function render() {
   if (!lobby) return;
+  if (window.BjLaps && window.BjLaps.watchTurn) window.BjLaps.watchTurn(game, true, lobby);
+  if (game) tvBeginHold(game);
   $("tvCode").textContent = lobby.code;
   const join = location.origin + "/play?room=" + lobby.code;
   $("tvQr").src = "/qr.svg?text=" + encodeURIComponent(join);
@@ -65,7 +77,7 @@ function render() {
   if (lobby.phase === "lobby") $("tvWait").classList.remove("hidden");
 
   const seats = (game && game.players) || lobby.players || [];
-  const turn = game ? game.turn : -1;
+  const turn = game && tvHold && tvTurnShown != null ? tvTurnShown : (game ? game.turn : -1);
   $("tvSeats").innerHTML = seats.map((p, i) => {
     const count = p.count != null ? p.count : 0;
     const backs = Array.from({ length: Math.min(count, 5) }, () => '<span class="bk"></span>').join("");
@@ -76,6 +88,26 @@ function render() {
   }).join("");
 
   paintPile();
+  // turn4 (Gavin, 27 Dec 2026): always show whose turn it is on the TV
+  (() => {
+    let el = document.getElementById("tvTurnWho");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "tvTurnWho";
+      el.className = "tvTurnWho";
+      const seats = document.getElementById("tvSeats");
+      if (seats && seats.parentNode) seats.parentNode.insertBefore(el, seats.nextSibling);
+      else document.body.appendChild(el);
+    }
+    let txt = "";
+    if (game && game.phase !== "over" && seats[turn]) {
+      const idx = game.phase === "suit" && !(tvHold && tvTurnShown != null) ? game.awaitingSuit : turn;
+      const pl = seats[idx];
+      if (pl) txt = pl.name + "’s turn" + (game.phase === "suit" ? " · picking a suit" : "");
+    }
+    el.textContent = txt;
+    el.classList.toggle("hidden", !txt);
+  })();
   if (window.__ubjtvHost) window.__ubjtvHost.paint();
   $("tvDraw").textContent = game ? game.drawCount + " left" : "";
   const pend = game && game.pending;
@@ -223,3 +255,59 @@ window.__ubjtvHost = {
   document.addEventListener("webkitfullscreenchange", paint);
   paint();
 })();
+
+
+// ---- laps1: played cards glide from the player's seat to the pile (1–1.5 s), TV has no sound (JS47) ----
+let tvSeenSeq = 0;
+let tvPileShown = null, tvTurnShown = null, tvHold = false, tvHoldTimer = null;
+function tvBeginHold(g) {
+  const evs = (g.events || []).filter((e) => e.n > tvSeenSeq);
+  if (!tvSeenSeq || !evs.length || !tvPileShown) return;
+  const plays = evs.filter((e) => e.type === "play" && (e.cards || []).length);
+  if (!plays.length) return;
+  let ms = 1250; try { const c = JSON.parse(localStorage.getItem("ubj.laps.v1") || "{}"); if (c.glideMs) ms = Math.max(1000, Math.min(1500, c.glideMs)); } catch {}
+  const total = ms + (plays[plays.length - 1].cards.length - 1) * 220;
+  tvHold = true;
+  clearTimeout(tvHoldTimer);
+  tvHoldTimer = setTimeout(() => { tvHold = false; render(); }, total);
+}
+function tvFlights(g) {
+  if (!g) { tvSeenSeq = 0; return; }
+  const evs = (g.events || []).filter((e) => e.n > tvSeenSeq);
+  if (!tvSeenSeq && evs.length) { tvSeenSeq = g.seq; return; }
+  for (const e of evs) {
+    tvSeenSeq = Math.max(tvSeenSeq, e.n);
+    if (e.type === "play") (e.cards || []).forEach((id, k) => setTimeout(() => tvFly(id, e.idx), k * 220));
+  }
+}
+function tvFly(id, fromIdx) {
+  const pile = $("tvPile"); if (!pile) return;
+  const seat = document.querySelector('#tvSeats .seat[data-seat="' + fromIdx + '"]');
+  const pr = pile.getBoundingClientRect();
+  const sr = seat ? seat.getBoundingClientRect() : pr;
+  const fly = document.createElement("div");
+  const suit = id.slice(-1), rank = id.slice(0, -1);
+  fly.className = "tvCard tvFly" + (suit === "H" || suit === "D" ? " red" : "");
+  fly.innerHTML = '<span class="pip">' + rank + (SUIT_SYMBOLS[suit] || "") + "</span><span>" + (SUIT_SYMBOLS[suit] || "") + "</span>";
+  fly.style.width = pr.width + "px"; fly.style.height = pr.height + "px";
+  fly.style.left = pr.left + "px"; fly.style.top = pr.top + "px";
+  let sx = sr.left + sr.width / 2, sy = sr.top + sr.height / 2;
+  sx = Math.max(pr.width / 2 + 4, Math.min(innerWidth - pr.width / 2 - 4, sx));
+  sy = Math.max(pr.height / 2 + 4, Math.min(innerHeight - pr.height / 2 - 4, sy));
+  fly.style.setProperty("--fx", (sx - pr.left - pr.width / 2).toFixed(1) + "px");
+  fly.style.setProperty("--fy", (sy - pr.top - pr.height / 2).toFixed(1) + "px");
+  let ms = 1250; try { const c = JSON.parse(localStorage.getItem("ubj.laps.v1") || "{}"); if (c.glideMs) ms = Math.max(1000, Math.min(1500, c.glideMs)); if (c.aura === false) document.body.classList.add("auraOff"); } catch {}
+  fly.style.animationDuration = ms + "ms";
+  fly.setAttribute("aria-hidden", "true");
+  document.body.appendChild(fly);
+  setTimeout(() => fly.remove(), ms + 80);
+}
+
+// ---- lap pills on TV (ghosted text instead of voice laps, JS47) ----
+let tvLapSeen = 0;
+function tvLapPills(g) {
+  if (!g) { tvLapSeen = 0; return; }
+  const evs = (g.events || []).filter((e) => e.n > tvLapSeen);
+  if (!tvLapSeen && evs.length) { tvLapSeen = g.seq; return; }
+  for (const e of evs) { tvLapSeen = Math.max(tvLapSeen, e.n); if (window.BjLaps && window.BjLaps.tvEvent) window.BjLaps.tvEvent(e); }
+}

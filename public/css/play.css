@@ -155,6 +155,7 @@ button{font-family:inherit}
 .pinRow input{flex:1 1 0;min-width:0;width:0;max-width:100%;box-sizing:border-box;font-size:22px;letter-spacing:.3em;text-align:center;border-radius:10px;padding:6px}
 .pinRow .smallbtn,#pinBtn{flex:0 0 auto;min-width:96px;white-space:nowrap}
 .ownerBox{max-width:100%;box-sizing:border-box;overflow-x:hidden}
+.setContact{display:flex;align-items:center;justify-content:center;min-height:46px;margin:12px 0 0;border-radius:14px;border:2px solid #ffd54f;background:rgba(255,255,255,.08);color:#fff;font-weight:900;font-size:17px;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:rgba(255,255,255,.2)}
 .hubLink{display:inline-block;margin-top:14px;color:#d8feff;font-weight:800;font-size:16px}
 .toast{position:fixed;left:50%;bottom:200px;transform:translateX(-50%);z-index:300;background:#ff2d55;color:#fff;font-weight:900;padding:10px 16px;border-radius:14px;max-width:90%;text-align:center}
 
@@ -708,10 +709,10 @@ button{font-family:inherit}
 /* ---- v23: card glides onto the pile with a soft table shadow (Gavin, 26 Dec 2026) ---- */
 .flyCard{
   position:fixed;z-index:360;pointer-events:none;margin:0;
-  animation:flyPlace .5s cubic-bezier(.22,.7,.3,1) both;
+  animation:flyPlace var(--fly-ms, 1.25s) cubic-bezier(.45,.05,.55,.95) both;
 }
 @keyframes flyPlace{
-  0%{transform:translate(var(--fx),var(--fy)) scale(1.06) rotate(-8deg);opacity:.92;
+  0%{transform:translate(var(--fx),var(--fy)) scale(1.04) rotate(-6deg);opacity:1;
      box-shadow:0 18px 26px rgba(0,0,0,.42),0 8px 14px rgba(0,0,0,.28)}
   70%{transform:translate(calc(var(--fx) * .08),calc(var(--fy) * .08)) scale(1.02) rotate(-2deg);opacity:1;
      box-shadow:0 10px 16px rgba(0,0,0,.32),0 4px 8px rgba(0,0,0,.22)}
@@ -850,4 +851,187 @@ button{font-family:inherit}
   .pileSlot > .card .s{font-size:19px;top:28px}
   .pileSlot > .card .big{font-size:47px}
   .feltMark .fmBj{font-size:32px}
+}
+
+
+/* ---- laps1: smooth visible card glide 1–1.5 s + slight green aura round the player whose turn it is (Gavin, 27 Dec 2026) ---- */
+.flyCard{opacity:1;will-change:transform}
+@keyframes flyPlace{
+  0%{transform:translate(var(--fx),var(--fy)) scale(1.04) rotate(-6deg);opacity:1;
+     box-shadow:0 18px 26px rgba(0,0,0,.42),0 8px 14px rgba(0,0,0,.28)}
+  100%{transform:none;opacity:1;box-shadow:0 4px 10px rgba(0,0,0,.45)}
+}
+.opp.turn{
+  border-color:rgba(125,255,150,.85)!important;
+  background:rgba(80,220,120,.10);
+  box-shadow:0 0 0 2px rgba(120,255,150,.55),0 0 14px rgba(80,230,130,.45);
+  animation:greenAura 1.6s ease-in-out infinite alternate;
+}
+@keyframes greenAura{from{box-shadow:0 0 0 2px rgba(120,255,150,.45),0 0 10px rgba(80,230,130,.35)}to{box-shadow:0 0 0 3px rgba(150,255,175,.75),0 0 18px rgba(80,230,130,.6)}}
+.opp.turn::before{color:#9dffb0;text-shadow:0 0 8px rgba(80,230,130,.8)}
+.opp.turn .nm{color:#e6ffe9}
+.status.turnAura{display:inline-block;align-self:center;margin-left:auto;margin-right:auto;border-radius:999px;padding:3px 16px 4px;
+  box-shadow:0 0 0 2px rgba(120,255,150,.5),0 0 14px rgba(80,230,130,.4);background:rgba(80,220,120,.08)}
+body.auraOff .opp.turn{border-color:rgba(255,255,255,.25)!important;background:rgba(255,255,255,.07);box-shadow:none;animation:none}
+body.auraOff .opp.turn::before{display:none}
+body.auraOff .status.turnAura{box-shadow:none;background:none}
+#lapPlayerDials .row, #lapOwnerDials .row{display:flex}
+
+
+/* ---- laps freq: small ghosted lap pill (Gavin, 27 Dec 2026) ---- */
+.lapPill{
+  position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:9;pointer-events:none;
+  padding:2px 10px 3px;border-radius:999px;white-space:nowrap;
+  font-weight:800;font-size:14px;line-height:1.2;letter-spacing:.01em;
+  color:rgba(255,252,235,.62);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);
+  box-shadow:none;text-shadow:0 1px 4px rgba(0,0,0,.55);
+  opacity:0;transition:opacity .35s ease;
+}
+.lapPill.show{opacity:1;animation:lapPillIn 1.8s ease both}
+@keyframes lapPillIn{0%{opacity:0}15%{opacity:1}75%{opacity:.9}100%{opacity:0}}
+
+/* ---- stall nudges: small ghosted pill (Gavin, 27 Dec 2026) ---- */
+.stallPill{
+  position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:9;pointer-events:none;
+  padding:2px 10px 3px;border-radius:999px;white-space:nowrap;
+  font-weight:800;font-size:14px;line-height:1.2;
+  color:rgba(255,252,235,.66);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);
+  text-shadow:0 1px 4px rgba(0,0,0,.55);opacity:0;
+}
+body > .stallPill{position:fixed;top:auto;bottom:18px}
+.stallPill.show{animation:stallPillIn 2.4s ease both}
+@keyframes stallPillIn{0%{opacity:0}12%{opacity:1}80%{opacity:.92}100%{opacity:0}}
+
+/* ---- stall nudge: glow + shimmer twice over the draw deck when picking up 2/4/6/7 (Gavin, 27 Dec 2026) ---- */
+#drawPile.deckGlowTwice{position:relative;animation:deckNudgeGlow 1.1s ease-in-out 2}
+@keyframes deckNudgeGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,236,170,0)}50%{box-shadow:0 0 0 3px rgba(255,236,170,.75),0 0 18px rgba(255,214,90,.7)}}
+.deckShimmer{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:3}
+.deckShimmer::before{content:"";position:absolute;top:-30%;bottom:-30%;width:42%;left:-70%;
+  background:linear-gradient(105deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.28) 38%,rgba(255,252,230,.9) 50%,rgba(255,224,120,.55) 62%,rgba(255,255,255,0) 100%);
+  transform:skewX(-18deg);animation:deckShimmerSweep 1.1s ease-in-out 2}
+@keyframes deckShimmerSweep{0%{left:-70%}100%{left:130%}}
+@media (prefers-reduced-motion:reduce){.deckShimmer::before{animation:none}}
+
+
+/* ---- removed old persistent DRAW deck glows (Gavin, 27 Dec 2026): the double shimmer stall nudge replaces them. Badges on the deck stay. ---- */
+#drawPile.pickReady,#drawPile.pickStuck,#drawPile.pickPen2,#drawPile.pickPenBlack{animation:none;box-shadow:0 4px 10px rgba(0,0,0,.45)}
+#drawPile.pickNudge::after{display:none}
+#drawPile.pickNudgeStrong{animation:none}
+#deckNudge{display:none !important}
+#drawPile.pickNudgeStrong{box-shadow:0 4px 10px rgba(0,0,0,.45) !important}
+#drawPile.deckGlowTwice{animation:deckNudgeGlow 1.1s ease-in-out 2 !important}
+
+/* ---- soft ghosted text nudges (Gavin, 27 Dec 2026): no dark boxes; gentle fade in, readable hold, gentle fade out ---- */
+.flash{
+  top:auto;bottom:14%;padding:2px 12px;border-radius:999px;border:none;
+  background:transparent;font-size:22px;font-weight:800;
+  color:rgba(255,250,226,.78);text-shadow:0 1px 6px rgba(0,0,0,.75);
+  animation:softNudgeFade 2.2s ease both;
+}
+@keyframes softNudgeFade{0%{opacity:0;transform:translate(-50%,6px)}14%{opacity:1;transform:translate(-50%,0)}78%{opacity:.92}100%{opacity:0}}
+.orgHint,.orgHint.pinchHint,.orgHint.dropHint{
+  background:transparent;border:none;box-shadow:none;
+  color:rgba(255,246,214,.74);text-shadow:0 1px 6px rgba(0,0,0,.8);
+  font-weight:800;
+}
+.penaltyNudge{
+  background:transparent;border:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+  color:rgba(255,247,209,.78);text-shadow:0 1px 6px rgba(0,0,0,.8);
+}
+
+
+/* ---- soft2 (Gavin, 27 Dec 2026): stake-raise and toast notices become soft ghosted text, temporary ---- */
+.raiseFlash{
+  border:none;background:transparent;box-shadow:none;padding:2px 12px;
+  color:rgba(255,236,170,.8);text-shadow:0 1px 6px rgba(0,0,0,.8);
+  font-size:26px;animation:softRaiseFade 1.6s ease both;
+}
+@keyframes softRaiseFade{0%{opacity:0;transform:translateX(-50%) translateY(6px) rotate(-2deg)}15%{opacity:1;transform:translateX(-50%) rotate(-2deg)}75%{opacity:.9}100%{opacity:0;transform:translateX(-50%) translateY(-4px) rotate(-2deg)}}
+.toast{
+  background:transparent;color:rgba(255,247,209,.8);text-shadow:0 1px 6px rgba(0,0,0,.85);
+  padding:2px 12px;font-weight:800;
+}
+
+
+/* ---- soft3 (Gavin, 27 Dec 2026): nudges sit in the clear green band under the DRAW / PILE cards, not on the table's top edge ---- */
+#felt > .stallPill, #felt > .lapPill{
+  top:auto;bottom:7%;z-index:12;
+  font-size:17px;color:rgba(255,252,235,.9);
+  background:transparent;border:none;
+  text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.75);
+}
+/* dark PICK UP badge on the draw deck removed; the deck itself stays tappable */
+#drawPile .deckPick{display:none !important}
+
+
+/* ---- turn4 (Gavin, 27 Dec 2026): clear whose-turn label; nudges moved to the open felt between the cards and the BLACKJACK mark ---- */
+.turnWho{
+  align-self:center;margin:2px auto 0;padding:2px 16px 3px;border-radius:999px;
+  font-weight:900;font-size:17px;letter-spacing:.02em;color:#e9fff0;
+  background:rgba(80,220,120,.10);box-shadow:0 0 0 2px rgba(120,255,150,.55),0 0 14px rgba(80,230,130,.4);
+  text-shadow:0 0 8px rgba(80,230,130,.55);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;
+}
+.turnWho.hidden{display:none}
+body.auraOff .turnWho{box-shadow:none;background:none}
+#felt > .stallPill, #felt > .lapPill, #felt > .pickCountPill{
+  top:auto;bottom:31%;
+}
+
+
+/* ---- aura5 (Gavin, 27 Dec 2026): slight green aura round the player whose turn it is ----
+   opponents: green ring round their seat pill; local player: soft green glow behind their own hand at the bottom. Never over the table. */
+#turnWho{display:none !important}
+.opp.turn{
+  border-color:rgba(125,255,150,.9)!important;
+  box-shadow:0 0 0 2px rgba(130,255,160,.7),0 0 12px 2px rgba(80,230,130,.55);
+}
+#hand{position:relative}
+#hand::before{
+  content:"";position:absolute;left:4%;right:4%;top:14px;bottom:-40px;border-radius:50%;
+  pointer-events:none;z-index:-1;opacity:0;transition:opacity .35s ease;
+  background:radial-gradient(ellipse at 50% 40%,rgba(90,240,140,.34),rgba(80,230,130,.16) 55%,rgba(80,230,130,0) 75%);
+}
+#hand.myTurnAura::before{opacity:1;animation:handAura 1.6s ease-in-out infinite alternate}
+@keyframes handAura{from{opacity:.7}to{opacity:1}}
+body.auraOff #hand::before{display:none}
+@media (prefers-reduced-motion:reduce){#hand.myTurnAura::before{animation:none}}
+/* nudges: open felt between the "left" count and the BLACKJACK mark */
+#felt > .stallPill, #felt > .lapPill, #felt > .pickCountPill{top:auto;bottom:24%}
+/* aura5b: the glow behind the hand was hidden by the cards; use a soft green halo around the local player's own cards */
+#hand.myTurnAura .card{
+  filter:drop-shadow(0 0 5px rgba(110,255,150,.85)) drop-shadow(0 0 12px rgba(80,230,130,.55));
+}
+#hand.myTurnAura .card.dim{filter:brightness(.6) saturate(.7) drop-shadow(0 0 5px rgba(110,255,150,.8)) drop-shadow(0 0 12px rgba(80,230,130,.5))}
+body.auraOff #hand .card{filter:none}
+body.auraOff #hand .card.dim{filter:brightness(.6) saturate(.7)}
+#felt > .stallPill, #felt > .lapPill, #felt > .pickCountPill{bottom:30%}
+
+/* ---- aura6: soften the turn aura to a slight green (still visible), and drop the green outline round the status text ---- */
+.opp.turn{
+  border-color:rgba(140,240,165,.6)!important;
+  background:rgba(80,220,120,.06);
+  box-shadow:0 0 0 1.5px rgba(130,255,160,.38),0 0 9px rgba(80,230,130,.28);
+  animation:greenAuraSoft 1.8s ease-in-out infinite alternate;
+}
+@keyframes greenAuraSoft{from{box-shadow:0 0 0 1.5px rgba(130,255,160,.3),0 0 7px rgba(80,230,130,.22)}to{box-shadow:0 0 0 1.5px rgba(140,255,170,.45),0 0 11px rgba(80,230,130,.34)}}
+.opp.turn::before{color:rgba(170,255,190,.8);text-shadow:0 0 5px rgba(80,230,130,.45)}
+#hand.myTurnAura .card{
+  filter:drop-shadow(0 0 3px rgba(120,255,160,.5)) drop-shadow(0 0 8px rgba(80,230,130,.28));
+}
+#hand.myTurnAura .card.dim{filter:brightness(.6) saturate(.7) drop-shadow(0 0 3px rgba(120,255,160,.45)) drop-shadow(0 0 8px rgba(80,230,130,.25))}
+#hand::before{background:radial-gradient(ellipse at 50% 40%,rgba(90,240,140,.18),rgba(80,230,130,.08) 55%,rgba(80,230,130,0) 75%)}
+.status.turnAura{box-shadow:none;background:none}
+
+/* ---- aura7: faint, narrow green glow round the local player's own hand (still visible), no status outline ---- */
+#hand.myTurnAura .card{
+  filter:drop-shadow(0 0 1px rgba(130,255,165,.42)) drop-shadow(0 0 2.5px rgba(90,230,140,.22));
+}
+#hand.myTurnAura .card.dim{filter:brightness(.6) saturate(.7) drop-shadow(0 0 1px rgba(130,255,165,.38)) drop-shadow(0 0 2.5px rgba(90,230,140,.18))}
+#hand::before{left:18%;right:18%;top:28px;bottom:-8px;background:radial-gradient(ellipse at 50% 45%,rgba(90,240,140,.07),rgba(80,230,130,.03) 50%,rgba(80,230,130,0) 70%)}
+#hand.myTurnAura::before{opacity:.55}
+.status.turnAura{box-shadow:none;background:none}
+
+/* ---- aura7b: the bright green on your turn came from the playable-card ring; keep it a faint narrow green ---- */
+#hand.myTurnAura .card.playable{
+  box-shadow:0 0 0 1px rgba(150,240,175,.5),0 0 4px rgba(110,240,150,.22),0 -4px 12px rgba(0,0,0,.45);
 }

@@ -38,7 +38,9 @@ function makeRoom(hostName) {
   return room;
 }
 function clearTimers(room) { for (const t of room.timers) clearTimeout(t); room.timers = []; }
-function later(room, ms, fn) { const t = setTimeout(() => { try { fn(); } catch (e) { console.error(e); } }, ms); room.timers.push(t); return t; }
+// AOA SOLO PAUSE (OLL-553, JS47): while a Quick Play table is paused from the pause menu, a timer that falls due waits and runs on resume.
+function later(room, ms, fn) { const due = Date.now() + ms; const t = setTimeout(function tick() { if (room.aoaPaused) { (room.aoaHeld || (room.aoaHeld = [])).push({ fn, left: Math.max(0, due - Date.now()) }); return; } try { fn(); } catch (e) { console.error(e); } }, ms); room.timers.push(t); return t; }
+function aoaSetPaused(room, on) { if (on) { room.aoaPaused = true; return; } if (!room.aoaPaused) return; room.aoaPaused = false; const held = room.aoaHeld || []; room.aoaHeld = []; for (const h of held) later(room, h.left, h.fn); }
 
 function addHuman(room, name, owner) {
   const p = { id: "u" + uid++, name, owner: !!owner, isBot: false, avatar: PLAYER_AVATARS[room.players.length % PLAYER_AVATARS.length], ws: null, connected: true, token: Math.random().toString(36).slice(2) };
@@ -105,8 +107,6 @@ function scheduleBots(room) {
       else if (a.type === "pickup") pickUp(g, i);
       else if (a.type === "miss") missTurn(g, i);
       else playCards(g, i, a.ids);
-      // bots catch a forgetful player now and then
-      for (const v of g.vulnerable) if (v.idx !== i && v.armed && Math.random() < 0.6) { catchLastCard(g, i, v.idx); break; }
       broadcast(room);
       scheduleBots(room);
     });
@@ -264,11 +264,11 @@ const app = express();
 const AOA_VCARD = [
   "BEGIN:VCARD",
   "VERSION:3.0",
-  "N:;Arcades on Acid;;;",
-  "FN:Arcades on Acid",
+  "N:;Arcades on Acid — Thrybergh Blackjack;;;",
+  "FN:Arcades on Acid — Thrybergh Blackjack",
   "ORG:Arcades on Acid",
-  "URL:https://arcades-on-acid-hub.onrender.com/",
-  "NOTE:Free pub arcade — Bingo, Pub Quiz, Poker, Pontoon, Roulette & On't Graft. Tap the link to pick your game! (JS47)",
+  "URL:https://arcades-on-acid-hub.onrender.com/?game=blackjack",
+  "NOTE:Thrybergh Blackjack & free pub arcade games — tap the link to pick your game! (JS47)",
   "END:VCARD",
   ""
 ].join("\r\n");
@@ -458,6 +458,10 @@ wss.on("connection", (ws) => {
         room.settings.entryStake = n;
         if (n > prev) room.stakeRaise = (room.stakeRaise || 0) + 1;
         broadcast(room); return;
+      }
+      case "aoaPause": case "aoaResume": { // AOA SOLO PAUSE: only Quick Play (one human + bots) pauses
+        if (room.players.filter((p) => !p.isBot).length <= 1) aoaSetPaused(room, m.type === "aoaPause");
+        return;
       }
       case "leave": {
         const r0 = room, p0 = me;

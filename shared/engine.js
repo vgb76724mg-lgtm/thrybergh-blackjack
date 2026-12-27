@@ -99,7 +99,7 @@ export function createGame({ players, settings = {}, rng = Math.random, deck = n
     pending: { type: null, count: 0 },
     awaitingSuit: null,
     phase: "lobby", winner: null,
-    vulnerable: [], // [{ idx, armed }] players on 1 card who haven't called Last Card
+    vulnerable: [], // [{ idx, armed }] players on 1 card who haven't called Last Card (open until their turn comes back)
     turnNo: 0,
     events: [], seq: 0,
     rng,
@@ -204,15 +204,11 @@ function nextIdx(g, from, steps = 1) {
   return ((from + g.dir * steps) % n + n) % n;
 }
 
-/** Close the Last Card window: called when a turn moves on. */
+/** Last Card window (Gavin, 27 Dec 2026): a player who drops to one card without calling
+ *  "Last Card!" may still call at any time until the turn comes back round to them.
+ *  No early automatic penalty and no catching by other players. */
 function armOrResolveVulnerable(g) {
-  const snapshot = g.vulnerable.slice();
-  const expired = [];
-  for (const v of snapshot) {
-    if (!v.armed) { v.armed = true; continue; }
-    expired.push(v.idx);
-  }
-  for (const idx of expired) penaliseLastCard(g, idx, null);
+  // kept as a no-op hook: turns passing by no longer close anyone's Last Card window
 }
 
 function penaliseLastCard(g, idx, catcherIdx) {
@@ -222,7 +218,37 @@ function penaliseLastCard(g, idx, catcherIdx) {
   if (p.hand.length !== 1 || p.called) return;
   const got = drawCards(g, idx, 2);
   p.called = false;
-  ev(g, "caught", { idx, by: catcherIdx, drew: got.length });
+  ev(g, "caught", { idx, by: catcherIdx, drew: got.length, returned: true });
+}
+
+/** The turn has landed on g.turn. If that player is still on one card and never called,
+ *  the card can't be played: they automatically pick up two and the turn passes on.
+ *  Pending stacks are not doubled: a pending 2s / Black Jack pick-up is taken instead of an extra +2,
+ *  and a pending 8 miss-a-turn is served (one skip) alongside the +2. */
+function resolveReturnedLastCard(g, depth = 0) {
+  if (g.phase !== "play" || depth > g.players.length) return;
+  const idx = g.turn;
+  const v = g.vulnerable.find((x) => x.idx === idx);
+  if (!v) return;
+  const p = g.players[idx];
+  if (!g.settings.lastCardPenalty || p.called || p.hand.length !== 1) { g.vulnerable = g.vulnerable.filter((x) => x.idx !== idx); return; }
+  g.vulnerable = g.vulnerable.filter((x) => x.idx !== idx);
+  let got;
+  let stacked = 0;
+  if ((g.pending.type === "two" || g.pending.type === "black") && g.pending.count > 0) {
+    stacked = g.pending.count;
+    got = drawCards(g, idx, stacked);
+    g.pending = { type: null, count: 0 };
+  } else {
+    if (g.pending.type === "skip" && g.pending.count > 0) {
+      const left = g.pending.count - 1;
+      g.pending = left > 0 ? { type: "skip", count: left } : { type: null, count: 0 };
+    }
+    got = drawCards(g, idx, 2);
+  }
+  p.called = false;
+  ev(g, "caught", { idx, by: null, drew: got.length, returned: true, stacked });
+  advance(g, idx, depth + 1);
 }
 
 export function callLastCard(g, idx) {
@@ -236,14 +262,9 @@ export function callLastCard(g, idx) {
   return { ok: true };
 }
 
+/** Early catching removed (Gavin, 27 Dec 2026): the player keeps the full round to call. */
 export function catchLastCard(g, catcherIdx, targetIdx = null) {
-  const open = g.vulnerable.filter((v) => v.idx !== catcherIdx && (targetIdx == null || v.idx === targetIdx));
-  if (!open.length) return { ok: false, error: "Nobody to catch" };
-  const idx = open[0].idx;
-  const p = g.players[idx];
-  if (p.called || p.hand.length !== 1) { g.vulnerable = g.vulnerable.filter((v) => v.idx !== idx); return { ok: false, error: "Too late" }; }
-  penaliseLastCard(g, idx, catcherIdx);
-  return { ok: true, idx };
+  return { ok: false, error: "No catching — they have until their turn comes back to call Last Card" };
 }
 
 function checkWin(g, idx) {
@@ -257,11 +278,11 @@ function checkWin(g, idx) {
 
 /** End current player's turn and move on to the next player. (8s no longer jump players here:
  *  they leave a pending skip that the next player can counter with an 8 or accept via missTurn.) */
-function advance(g, finishedIdx) {
-  armOrResolveVulnerable(g);
+function advance(g, finishedIdx, depth = 0) {
   if (g.phase === "over") return;
   g.turn = nextIdx(g, finishedIdx, 1);
   g.turnNo++;
+  resolveReturnedLastCard(g, depth);
 }
 
 function afterPlay(g, idx, cards) {

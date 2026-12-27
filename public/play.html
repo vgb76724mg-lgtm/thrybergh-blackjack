@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Thrybergh Blackjack — Arcades on Acid</title>
 <link rel="icon" href="/favicon.svg">
-<link rel="stylesheet" href="/css/play.css?v=round1">
+<link rel="stylesheet" href="/css/play.css?v=aura7">
 </head>
 <body>
 <label id="hapLbl" aria-hidden="true" style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;overflow:hidden;pointer-events:none"><input id="hapSw" type="checkbox" switch tabindex="-1"></label>
@@ -174,6 +174,8 @@
         <div id="ownNote" class="note"></div>
       </div>
     </div>
+    <!-- Save to Contacts for returning players (27 Dec 2026, JS47): plain native link to the inline vCard, no JS, so iOS Safari opens the Create New Contact card. Always available, never claims it was saved. -->
+    <a class="setContact" id="setContactLink" href="/arcades-on-acid.vcf" data-testid="settings-save-contact">📇 Save to Contacts</a>
     <button id="leaveGameBtn" class="smallbtn leaveGame" type="button" data-testid="leave-game">🚪 Leave game</button>
     <a class="hubLink" href="https://arcades-on-acid-hub.onrender.com/" data-testid="hub-link">← Arcade Hub</a>
     <div class="foot">JS47</div>
@@ -183,6 +185,13 @@
 <div id="toast" class="toast hidden"></div>
 <div id="penaltyNudge" class="penaltyNudge hidden" role="status" aria-live="polite" data-testid="penalty-nudge"></div>
 <script src="/js/aoaWelcome.js?v=round1"></script>
-<script src="/sfx/aoaSfx.js?v=sfx1"></script>
-<script type="module" src="/js/play.js?v=round1"></script>
+<script src="/sfx/aoaSfx.js?v=aura6"></script>
+<script src="/js/aoaStallNudge.js?v=aura6"></script>
+<script src="/js/bjLaps.js?v=aura6"></script>
+<script type="module" src="/js/play.js?v=aura6"></script>
+<script src="/js/aoaContact.js?v=ctc3"></script>
+<script src="/js/aoaFriendPop.js?v=fp2"></script>
+<script src="/js/aoaSharedWallet.js?v=sw12"></script>
+
+<script src="/js/aoaPauseBack.js?v=pause1"></script>
 </body></html>
