@@ -2198,6 +2198,9 @@ function fillOwner(s) {
   $("ownTv").checked = !!s.tvOnly; $("ownBots").value = s.botCount; $("ownStart").value = s.startingCards; $("ownLast").checked = !!s.lastCardPenalty;
   if ($("ownStake")) $("ownStake").value = String(s.entryStake || 500);
   if ($("ownPace")) { $("ownPace").value = String(s.botTurnMs || 5000); paintPace(); }
+  if ($("ownAutoSort")) $("ownAutoSort").checked = s.autoSortOn !== false;
+  if ($("ownAutoSortPct")) $("ownAutoSortPct").value = String(s.autoSortPct ?? 10);
+  if ($("ownAutoSortAt")) $("ownAutoSortAt").value = String(s.autoSortAt ?? 12);
 }
 function paintPace() { const el = $("ownPace"); if (el && $("ownPaceVal")) $("ownPaceVal").textContent = (Number(el.value) / 1000).toFixed(2).replace(/0$/, "") + "s"; }
 if ($("ownPace")) $("ownPace").oninput = paintPace;
@@ -2213,7 +2216,7 @@ $("pinBtn").onclick = () => {
   }
 };
 $("ownSave").onclick = () => {
-  const settings = { tvOnly: $("ownTv").checked, botCount: Number($("ownBots").value), startingCards: Number($("ownStart").value), lastCardPenalty: $("ownLast").checked, entryStake: Number($("ownStake") ? $("ownStake").value : 500), botTurnMs: Number($("ownPace") ? $("ownPace").value : 5000) };
+  const settings = { tvOnly: $("ownTv").checked, botCount: Number($("ownBots").value), startingCards: Number($("ownStart").value), lastCardPenalty: $("ownLast").checked, entryStake: Number($("ownStake") ? $("ownStake").value : 500), botTurnMs: Number($("ownPace") ? $("ownPace").value : 5000), autoSortOn: $("ownAutoSort") ? $("ownAutoSort").checked : true, autoSortPct: Number($("ownAutoSortPct") ? $("ownAutoSortPct").value : 10), autoSortAt: Number($("ownAutoSortAt") ? $("ownAutoSortAt").value : 12) };
   try { localStorage.setItem("ubj.ownerSettings.v1", JSON.stringify(settings)); } catch {}
   if (roomCode) send({ type: "owner", pin: ownerPin || "4444", settings });
   else $("ownNote").textContent = "Saved ✓ (applies from your next game)";
@@ -2246,7 +2249,7 @@ connect(() => {
 render();
 
 // test hooks
-window.__ubj = { get game() { return game; }, get lobby() { return lobby; }, get selected() { return selected.slice(); }, get order() { return handOrder.slice(); }, get aceSuit() { return chosenAceSuit(); }, get scrollX() { return scrollX; }, get wheelPos() { return wheelPos; }, get org() { return org ? { id: org.id, gap: org.gap, sticky: org.sticky } : null; }, get maxScroll() { return maxScroll; }, get sortMode() { return sortMode; }, dropLeft: () => dropSelectedLeft(), select: (ids) => { selected = ids.slice(); layoutHand(); updateControls(); } };
+window.__ubj = { get game() { return game; }, get lobby() { return lobby; }, get selected() { return selected.slice(); }, get order() { return handOrder.slice(); }, get aceSuit() { return chosenAceSuit(); }, get scrollX() { return scrollX; }, get wheelPos() { return wheelPos; }, get org() { return org ? { id: org.id, gap: org.gap, sticky: org.sticky } : null; }, get maxScroll() { return maxScroll; }, get sortMode() { return sortMode; }, dropLeft: () => dropSelectedLeft(), arrangeHand: (ids) => { if (!Array.isArray(ids) || ids.length !== handOrder.length || ids.some((x) => !handOrder.includes(x))) return false; handOrder = ids.slice(); sortMode = "custom"; selected = []; leftPack = false; updateSortBtn(); layoutHand(); return true; }, select: (ids) => { selected = ids.slice(); layoutHand(); updateControls(); } };
 
 // ---- Screen Wake Lock keep-awake (Gavin, 26 Dec 2026, JS47): phones / TV stop dimming mid-game ----
 // Requested on the first tap, re-requested when the page becomes visible again; silently ignored if unsupported.

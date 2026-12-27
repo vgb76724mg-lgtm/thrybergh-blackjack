@@ -10,7 +10,7 @@ import {
   makeDeck, createGame, deal, playCards, pickUp, missTurn, chooseSuit, callLastCard, catchLastCard, botAction,
   viewFor, cleanName, nameAllowed, isReservedName, clampSettings, DEFAULT_SETTINGS,
   BOT_NAMES, BOT_AVATARS, PLAYER_AVATARS, SUITS,
-  cleanStake, potFor, convertSeatToBot, tvView,
+  cleanStake, potFor, autoSortCost, convertSeatToBot, tvView,
 } from "../shared/engine.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -63,6 +63,7 @@ function beginEconomy(room) {
   room.roundId = room.code + "-r" + room.roundNo + "-" + Date.now().toString(36);
   room.roundStake = cleanStake(room.settings.entryStake);
   room.pot = potFor(room.roundStake, room.players.length);
+  room.autoSortPaid = {};
   if (room.game) {
     room.game.roundId = room.roundId;
     room.game.entryStake = room.roundStake;
@@ -407,6 +408,24 @@ wss.on("connection", (ws) => {
     const gi = g ? g.players.findIndex((q) => q.id === me.id) : -1;
     let r = { ok: true };
     switch (m.type) {
+      case "autoSort": {
+        const reply = (o) => send(ws, Object.assign({ type: "autoSortResult", req: m.req }, o));
+        if (!g || gi < 0 || !(g.phase === "play" || g.phase === "suit")) return reply({ ok: false, reason: "nogame" });
+        const st = clampSettings(room.settings || {});
+        if (st.autoSortOn === false) return reply({ ok: false, reason: "off" });
+        if (g.players[gi].hand.length < (st.autoSortAt ?? 12)) return reply({ ok: false, reason: "small" });
+        const cost = autoSortCost(room.roundStake || st.entryStake, st.autoSortPct ?? 10);
+        room.autoSortPaid = room.autoSortPaid || {};
+        if (room.autoSortPaid[me.id]) return reply({ ok: true, cost: 0, already: true, pot: room.pot });
+        const chips = Math.round(Number(m.chips));
+        if (!Number.isFinite(chips) || chips < cost) return reply({ ok: false, reason: "funds", cost });
+        room.autoSortPaid[me.id] = cost;
+        room.pot = Math.round(Number(room.pot) || 0) + cost;
+        if (g) g.pot = room.pot;
+        reply({ ok: true, cost, pot: room.pot });
+        broadcast(room);
+        return;
+      }
       case "addBot":
         if (room.phase !== "lobby" || room.hostId !== me.id) return;
         fillBots(room, room.players.filter((p) => p.isBot).length + 1); broadcast(room); return;

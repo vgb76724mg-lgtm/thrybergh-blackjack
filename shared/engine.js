@@ -17,6 +17,9 @@ export const DEFAULT_SETTINGS = {
   tvOnly: false,
   turnSeconds: 30,
   entryStake: 500,
+  autoSortOn: true,
+  autoSortPct: 10,
+  autoSortAt: 12,
 };
 
 // Fun-chip buy-in options (free play tokens, £0 cash value, no cash-out).
@@ -83,7 +86,18 @@ export function clampSettings(s = {}, base = DEFAULT_SETTINGS) {
   if ("botTurnMs" in s) out.botTurnMs = int(s.botTurnMs, 1500, 8000, base.botTurnMs || 5000);
   if ("entryStake" in s) out.entryStake = cleanStake(s.entryStake, cleanStake(base.entryStake));
   out.entryStake = cleanStake(out.entryStake);
+  if ("autoSortOn" in s) out.autoSortOn = !!s.autoSortOn;
+  if ("autoSortPct" in s) out.autoSortPct = int(s.autoSortPct, 0, 50, base.autoSortPct ?? 10);
+  if ("autoSortAt" in s) out.autoSortAt = int(s.autoSortAt, 6, 30, base.autoSortAt ?? 12);
+  if (out.autoSortOn == null) out.autoSortOn = true;
+  if (out.autoSortPct == null) out.autoSortPct = 10;
+  if (out.autoSortAt == null) out.autoSortAt = 12;
   return out;
+}
+export function autoSortCost(stake, pct = 10) {
+  const p = Math.max(0, Math.min(50, Number(pct) || 0));
+  if (p === 0) return 0;
+  return Math.max(5, Math.round(cleanStake(stake) * p / 100 / 5) * 5);
 }
 
 export function createGame({ players, settings = {}, rng = Math.random, deck = null } = {}) {
