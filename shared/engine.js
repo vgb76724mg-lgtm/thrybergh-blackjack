@@ -1,6 +1,6 @@
 // UK Black Jack — pure rules engine (Arcades on Acid, JS47). No DOM, no sockets.
 // Gavin's spec (26 Dec 2026): 7 cards each; match suit or rank; 1-4 of the same rank in one go (last tapped on top sets suit);
-// Aces wild + choose suit; 2s = pick up 2, stackable 2/4/6/8; 8s = next player misses a turn;
+// Aces wild + choose suit; 2s = pick up 2, stackable 2/4/6/8; 8s = next player misses a turn, but can counter with 8s (stackable skips);
 // Black Jacks (J♠/J♣) = next player picks up 7, stackable to 14; Red Jacks (J♥/J♦) cancel a Black Jack;
 // can't play = pick up 1; "Last Card!" call or get caught for +2; first to empty hand wins.
 
@@ -163,6 +163,7 @@ function matchesTop(g, c) {
 export function canLead(g, c) {
   if (g.pending.type === "two") return c.rank === "2";
   if (g.pending.type === "black") return c.rank === "J"; // another Black Jack stacks, a Red Jack cancels
+  if (g.pending.type === "skip") return c.rank === "8"; // counter-8: only an 8 passes the miss-a-turn on
   if (c.rank === "A") return true;
   if (isRedJack(c) && topCard(g).rank === "J") return true;
   return matchesTop(g, c);
@@ -192,6 +193,7 @@ export function validatePlay(g, idx, ids) {
   if (!canLead(g, cards[0])) {
     if (g.pending.type === "two") return { ok: false, error: "Stack a 2 or pick up " + g.pending.count };
     if (g.pending.type === "black") return { ok: false, error: "Black Jack! Stack a black Jack, cancel with a red Jack, or pick up " + g.pending.count };
+    if (g.pending.type === "skip") return { ok: false, error: "8! Play an 8 to pass the miss on, or miss your turn" };
     return { ok: false, error: "Must match the suit or the number" };
   }
   return { ok: true, cards };
@@ -248,18 +250,18 @@ function checkWin(g, idx) {
   const p = g.players[idx];
   if (p.hand.length !== 0) return false;
   g.phase = "over"; g.winner = idx; g.vulnerable = []; g.awaitingSuit = null;
+  g.pending = { type: null, count: 0 };
   ev(g, "win", { idx });
   return true;
 }
 
-/** End current player's turn and move on. skip = extra players to jump (8s). */
-function advance(g, finishedIdx, skips = 0) {
+/** End current player's turn and move on to the next player. (8s no longer jump players here:
+ *  they leave a pending skip that the next player can counter with an 8 or accept via missTurn.) */
+function advance(g, finishedIdx) {
   armOrResolveVulnerable(g);
   if (g.phase === "over") return;
-  let steps = 1 + skips;
-  g.turn = nextIdx(g, finishedIdx, steps);
+  g.turn = nextIdx(g, finishedIdx, 1);
   g.turnNo++;
-  if (skips > 0) ev(g, "skip", { idx: nextIdx(g, finishedIdx, 1), count: skips });
 }
 
 function afterPlay(g, idx, cards) {
@@ -270,7 +272,6 @@ function afterPlay(g, idx, cards) {
   const n = cards.length;
   g.activeSuit = last.suit;
 
-  let skips = 0;
   if (rank === "A") {
     g.pending = { type: null, count: 0 };
     ev(g, "play", { idx, cards: cards.map((c) => c.id) });
@@ -288,8 +289,8 @@ function afterPlay(g, idx, cards) {
       else if (g.pending.type === "black") { g.pending = { type: null, count: 0 }; ev(g, "cancel", { idx, card: c.id }); }
     }
   } else if (rank === "8") {
-    g.pending = { type: null, count: 0 };
-    skips = n;
+    // Counter-8 stacking: each 8 adds one miss-a-turn; the next player faces it and may counter with 8s.
+    g.pending = { type: "skip", count: (g.pending.type === "skip" ? g.pending.count : 0) + n };
   } else {
     g.pending = { type: null, count: 0 };
   }
@@ -299,7 +300,7 @@ function afterPlay(g, idx, cards) {
     if (checkWin(g, idx)) return;
   }
   markLastCard(g, idx);
-  advance(g, idx, skips);
+  advance(g, idx);
 }
 
 function markLastCard(g, idx) {
@@ -326,19 +327,33 @@ export function chooseSuit(g, idx, suit) {
   g.awaitingSuit = null;
   g.phase = "play";
   ev(g, "suit", { idx, suit });
-  advance(g, idx, 0);
+  advance(g, idx);
   return { ok: true };
 }
 
 /** Can't play / take the stack. */
+/** Accept a pending miss-a-turn (8s): no card is drawn; one skip is served, any remaining skips pass on. */
+export function missTurn(g, idx) {
+  if (g.phase !== "play") return { ok: false, error: "Round not in play" };
+  if (idx !== g.turn) return { ok: false, error: "Not your turn" };
+  if (g.pending.type !== "skip" || !(g.pending.count > 0)) return { ok: false, error: "No miss-a-turn to take" };
+  const left = g.pending.count - 1;
+  g.pending = left > 0 ? { type: "skip", count: left } : { type: null, count: 0 };
+  ev(g, "miss", { idx, left });
+  advance(g, idx);
+  return { ok: true, missed: true, left };
+}
+
 export function pickUp(g, idx) {
   if (g.phase !== "play") return { ok: false, error: "Round not in play" };
   if (idx !== g.turn) return { ok: false, error: "Not your turn" };
+  // Facing an 8: tapping the draw pile just misses the turn, never draws a card.
+  if (g.pending.type === "skip" && g.pending.count > 0) return missTurn(g, idx);
   const n = g.pending.count > 0 ? g.pending.count : 1;
   const got = drawCards(g, idx, n);
   ev(g, "pickup", { idx, count: got.length, stack: g.pending.count });
   g.pending = { type: null, count: 0 };
-  advance(g, idx, 0);
+  advance(g, idx);
   return { ok: true, drew: got.length };
 }
 
@@ -359,7 +374,7 @@ export function botAction(g, idx) {
     return { type: "suit", suit };
   }
   const leads = legalLeads(g, idx);
-  if (!leads.length) return { type: "pickup" };
+  if (!leads.length) return g.pending.type === "skip" ? { type: "miss" } : { type: "pickup" };
   // prefer non-wild cards first, keep aces / jacks for trouble
   const score = (c) => (c.rank === "A" ? 3 : isBlackJack(c) ? 2 : 0);
   leads.sort((a, b) => score(a) - score(b));

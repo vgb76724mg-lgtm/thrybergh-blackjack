@@ -765,3 +765,61 @@ button{font-family:inherit}
   50%{box-shadow:0 0 14px rgba(255,226,140,.85),0 0 4px rgba(255,250,225,.9);border-color:rgba(255,240,190,.95);color:#fffbe8}
 }
 @media (prefers-reduced-motion:reduce){.sort.sortNudge{animation:none;border-color:rgba(255,240,190,.95);box-shadow:0 0 10px rgba(255,226,140,.7)}}
+
+
+/* ---- OLL-545: ghosted over-table Ace suit picker (Gavin, 27 Dec 2026) ---- */
+.ghostSuit{
+  position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:160;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:10px 12px 12px;border-radius:26px;
+  background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 55%,rgba(125,247,255,.08));
+  border:1.5px solid rgba(255,255,255,.38);
+  box-shadow:0 10px 30px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.45), 0 0 26px rgba(255,210,63,.18);
+  backdrop-filter:blur(7px) saturate(1.25);-webkit-backdrop-filter:blur(7px) saturate(1.25);
+  animation:ghostSuitIn .26s cubic-bezier(.2,1.2,.4,1) both;
+  max-width:calc(100vw - 16px);
+}
+.ghostSuit.hidden{display:none}
+.ghostSuit.leaving{animation:ghostSuitOut .26s ease-in both;pointer-events:none}
+@keyframes ghostSuitIn{from{opacity:0;transform:translateX(-50%) translateY(14px) scale(.9)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
+@keyframes ghostSuitOut{from{opacity:1;transform:translateX(-50%) scale(1)}to{opacity:0;transform:translateX(-50%) scale(.92)}}
+.ghostSuitLabel{
+  font-weight:900;font-size:14px;letter-spacing:.22em;text-transform:uppercase;padding-left:.22em;
+  color:rgba(255,247,214,.82);text-shadow:0 1px 6px rgba(0,0,0,.7);
+}
+.ghostSuitRow{display:flex;gap:9px}
+.ghostSuit .gs{
+  width:68px;height:76px;min-width:56px;min-height:56px;border-radius:18px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5);
+  transition:transform .12s ease, box-shadow .12s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.ghostSuit .gs span{font-size:42px;line-height:1}
+.ghostSuit .gs b{font-size:11px;font-weight:900;letter-spacing:.04em;opacity:.9}
+.ghostSuit .gs.rd{color:#ff4d63;border-color:rgba(255,110,130,.6);text-shadow:0 0 12px rgba(255,45,85,.95),0 0 24px rgba(255,45,85,.55)}
+.ghostSuit .gs.rd b{color:#ffb3be}
+.ghostSuit .gs.sp{color:#f4fbff;border-color:rgba(220,240,255,.6);text-shadow:0 0 12px rgba(190,240,255,.95),0 0 22px rgba(255,236,180,.55)}
+.ghostSuit .gs.sp b{color:#eaf6ff}
+.ghostSuit .gs:active,.ghostSuit .gs.picked{transform:scale(.93);background:rgba(255,255,255,.3)}
+.ghostSuit .gs.picked{box-shadow:0 0 0 3px rgba(255,226,140,.9),0 0 26px rgba(255,226,140,.8)}
+@media (max-width:370px){.ghostSuit .gs{width:62px;height:70px}.ghostSuit .gs span{font-size:38px}.ghostSuitRow{gap:7px}}
+@media (max-height:700px){.ghostSuit{padding:7px 10px 9px;gap:5px}.ghostSuit .gs{height:64px}.ghostSuit .gs span{font-size:36px}}
+
+/* ---- OLL-545: counter-8 miss-a-turn ---- */
+.ctl.miss{background:linear-gradient(180deg,#c9a6ff,#7b3fe0);box-shadow:0 5px 0 #45208a;font-size:17px}
+#drawPile.pickSkip .deckPick{display:flex;min-height:26px;font-size:10px;line-height:1.05;border-radius:10px;white-space:normal;width:78px;max-width:78px;
+  background:linear-gradient(180deg,#d9c2ff,#8a52ea);color:#1d0a45;border:2px solid #fff}
+.missGlisten{animation:missGlisten 1s ease-in-out infinite alternate !important}
+@keyframes missGlisten{from{box-shadow:0 0 0 2px rgba(255,226,140,.5),0 0 8px rgba(255,210,63,.4)}to{box-shadow:0 0 0 5px rgba(255,236,170,.98),0 0 26px rgba(255,210,63,.95)}}
+
+/* ---- drag selected card: ghost + drop-zone cues (Gavin, 27 Dec 2026) ---- */
+.dragGhost{position:fixed;left:0;top:0;z-index:500;pointer-events:none;opacity:.55;filter:drop-shadow(0 0 14px rgba(255,226,140,.55));width:var(--cardw);height:var(--cardh)}
+.dragGhost .dragGhostN{position:absolute;right:-8px;top:-10px;min-width:28px;height:28px;border-radius:50%;background:rgba(255,210,63,.85);color:#3a2208;font-weight:900;display:flex;align-items:center;justify-content:center}
+.dragCue{position:fixed;z-index:480;pointer-events:none;transform:translateX(-50%);padding:4px 12px;border-radius:999px;font-weight:900;font-size:15px;color:rgba(255,247,214,.85);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);text-shadow:0 1px 6px rgba(0,0,0,.8);transition:opacity .2s}
+#dragCueLeft{transform:none}
+.dragCue.hidden{display:none}
+.dragCue.hot{color:#fff;border-color:rgba(255,226,140,.8);box-shadow:0 0 16px rgba(255,210,63,.6)}
+#topCard.dropGlow{box-shadow:0 0 0 4px rgba(125,255,107,.75),0 0 28px rgba(125,255,107,.8)}
+.hand.leftGlow::before{content:"";position:absolute;left:0;top:-10px;bottom:0;width:28%;border-radius:18px 0 0 0;background:linear-gradient(90deg,rgba(255,226,140,.28),rgba(255,226,140,0));box-shadow:inset 4px 0 0 rgba(255,226,140,.7);pointer-events:none;z-index:2}

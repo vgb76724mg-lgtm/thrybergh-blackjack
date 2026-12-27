@@ -1,5 +1,5 @@
 // Thrybergh Blackjack — TV spectator table (JS47). Never shows private hands.
-import { SUIT_SYMBOLS } from "/shared/engine.js";
+import { SUIT_SYMBOLS } from "/shared/engine.js?v=c8ace1";
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const roomParam = (qs.get("room") || "").toUpperCase();
@@ -80,7 +80,7 @@ function render() {
   $("tvDraw").textContent = game ? game.drawCount + " left" : "";
   const pend = game && game.pending;
   const stack = $("tvStack");
-  if (pend && pend.count > 0) { stack.textContent = "+" + pend.count; stack.classList.remove("hidden"); }
+  if (pend && pend.count > 0) { stack.textContent = pend.type === "skip" ? "MISS ×" + pend.count : "+" + pend.count; stack.classList.remove("hidden"); }
   else stack.classList.add("hidden");
 
   const win = $("tvWin");

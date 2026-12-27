@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Thrybergh Blackjack — Arcades on Acid</title>
 <link rel="icon" href="/favicon.svg">
-<link rel="stylesheet" href="/css/play.css">
+<link rel="stylesheet" href="/css/play.css?v=c8ace1">
 </head>
 <body>
 <label id="hapLbl" aria-hidden="true" style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;overflow:hidden;pointer-events:none"><input id="hapSw" type="checkbox" switch tabindex="-1"></label>
@@ -96,6 +96,7 @@
     <button id="playBtn" class="ctl play" type="button" disabled data-testid="play-btn">PLAY</button>
     <button id="lastBtn" class="ctl last" type="button" data-testid="last-btn">LAST<br>CARD!</button>
     <button id="catchBtn" class="ctl catch hidden" type="button" data-testid="catch-btn">CATCH!</button>
+    <button id="missBtn" class="ctl miss hidden" type="button" data-testid="miss-btn">MISS<br>TURN</button>
   </div>
 
   <div class="handTools">
@@ -111,6 +112,16 @@
   <div id="handHint" class="handHint">Tap cards to pick · drag a card to reorder your hand</div>
 
   <div id="suitStrip" class="suitStrip hidden" data-testid="suit-strip"><span>ACE — pick suit</span><button data-suit="S" type="button">♠</button><button data-suit="H" class="rd" type="button">♥</button><button data-suit="D" class="rd" type="button">♦</button><button data-suit="C" type="button">♣</button></div>
+
+  <div id="ghostSuit" class="ghostSuit hidden" data-testid="ghost-suit" role="dialog" aria-label="Pick suit">
+    <div class="ghostSuitLabel">Pick suit</div>
+    <div class="ghostSuitRow">
+      <button class="gs sp" data-suit="S" type="button" aria-label="Spades"><span>♠</span><b>Spades</b></button>
+      <button class="gs rd" data-suit="H" type="button" aria-label="Hearts"><span>♥</span><b>Hearts</b></button>
+      <button class="gs rd" data-suit="D" type="button" aria-label="Diamonds"><span>♦</span><b>Diamonds</b></button>
+      <button class="gs sp" data-suit="C" type="button" aria-label="Clubs"><span>♣</span><b>Clubs</b></button>
+    </div>
+  </div>
 
   <div id="suitPicker" class="overlay hidden" data-testid="suit-picker">
     <div class="suitCard">
@@ -171,7 +182,7 @@
 
 <div id="toast" class="toast hidden"></div>
 <div id="penaltyNudge" class="penaltyNudge hidden" role="status" aria-live="polite" data-testid="penalty-nudge"></div>
-<script src="/js/aoaWelcome.js"></script>
+<script src="/js/aoaWelcome.js?v=c8ace1"></script>
 <script src="/sfx/aoaSfx.js?v=sfx1"></script>
-<script type="module" src="/js/play.js"></script>
+<script type="module" src="/js/play.js?v=c8ace1"></script>
 </body></html>

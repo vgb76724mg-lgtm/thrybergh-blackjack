@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createGame, makeDeck, deal, playCards, pickUp, chooseSuit, callLastCard, catchLastCard,
+  createGame, makeDeck, deal, playCards, pickUp, chooseSuit, callLastCard, catchLastCard, missTurn,
   isReservedName, nameAllowed, BOT_NAMES, validatePlay, botAction, viewFor, drawCards, topCard,
 } from "../shared/engine.js";
 
@@ -113,13 +113,20 @@ test("2 stack: a player holding no 2 picks up the stack", () => {
   assert.equal(pickUp(g, 1).drew, 2);
 });
 
-test("8: next player misses a turn; 2 players = go again", () => {
+test("8: next player faces the miss-a-turn and misses it (no card drawn); 2 players = go again", () => {
   let g = rig({ hands: [["8D", "KC"], ["3H", "4H"], ["5S", "6S"]], top: "7D" });
   playCards(g, 0, ["8D"]);
+  assert.equal(g.turn, 1);
+  assert.deepEqual(g.pending, { type: "skip", count: 1 });
+  assert.equal(missTurn(g, 1).ok, true);
+  assert.equal(g.players[1].hand.length, 2);
   assert.equal(g.turn, 2);
-  assert.ok(g.events.some((e) => e.type === "skip" && e.idx === 1));
+  assert.deepEqual(g.pending, { type: null, count: 0 });
   g = rig({ hands: [["8D", "KC"], ["3H", "4H"]], top: "7D" });
   playCards(g, 0, ["8D"]);
+  assert.equal(g.turn, 1);
+  pickUp(g, 1); // tapping the draw pile while facing an 8 = miss the turn
+  assert.equal(g.players[1].hand.length, 2);
   assert.equal(g.turn, 0);
 });
 
@@ -264,7 +271,7 @@ test("bot always returns a legal action and calls are safe", () => {
       const p = g.players[i];
       if (p.hand.length <= 2) callLastCard(g, i);
       const a = botAction(g, i);
-      const r = a.type === "suit" ? chooseSuit(g, i, a.suit) : a.type === "pickup" ? pickUp(g, i) : playCards(g, i, a.ids);
+      const r = a.type === "suit" ? chooseSuit(g, i, a.suit) : a.type === "pickup" ? pickUp(g, i) : a.type === "miss" ? missTurn(g, i) : playCards(g, i, a.ids);
       assert.equal(r.ok, true, JSON.stringify(a) + " " + r.error);
     }
     assert.equal(g.phase, "over", "game finishes");

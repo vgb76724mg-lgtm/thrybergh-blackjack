@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { qrSvgPath } from "../shared/qr.js";
 import {
-  makeDeck, createGame, deal, playCards, pickUp, chooseSuit, callLastCard, catchLastCard, botAction,
+  makeDeck, createGame, deal, playCards, pickUp, missTurn, chooseSuit, callLastCard, catchLastCard, botAction,
   viewFor, cleanName, nameAllowed, isReservedName, clampSettings, DEFAULT_SETTINGS,
   BOT_NAMES, BOT_AVATARS, PLAYER_AVATARS, SUITS,
   cleanStake, potFor, convertSeatToBot, tvView,
@@ -103,6 +103,7 @@ function scheduleBots(room) {
       const a = botAction(g, i);
       if (a.type === "suit") chooseSuit(g, i, a.suit);
       else if (a.type === "pickup") pickUp(g, i);
+      else if (a.type === "miss") missTurn(g, i);
       else playCards(g, i, a.ids);
       // bots catch a forgetful player now and then
       for (const v of g.vulnerable) if (v.idx !== i && v.armed && Math.random() < 0.6) { catchLastCard(g, i, v.idx); break; }
@@ -117,6 +118,7 @@ function scheduleBots(room) {
       const i = g.phase === "suit" ? g.awaitingSuit : g.turn;
       if (i !== idx) return;
       if (g.phase === "suit") chooseSuit(g, i, botAction(g, i).suit);
+      else if (g.pending.type === "skip") missTurn(g, i); // timed out facing an 8: miss the go, no card drawn
       else pickUp(g, i);
       broadcast(room);
       scheduleBots(room);
@@ -215,6 +217,30 @@ function rigDemo(room, kind) {
     g.pending = { type: null, count: 0 }; g.vulnerable = [];
     const usedW = new Set(["7D", ...g.players.flatMap((p) => p.hand.map((c) => c.id))]);
     g.draw = makeDeck().filter((c) => !usedW.has(c.id));
+    return;
+  }
+  if (kind === "four" || kind === "twelve") {
+    const handsN = kind === "four"
+      ? [["3S", "QC", "9H", "KD"], ["5H", "6D", "8C", "QS", "10H"], ["4C", "4D", "KS", "9S", "JH", "3D", "6S"]]
+      : [["3S", "QC", "9H", "KD", "5C", "6H", "10S", "JD", "2H", "4S", "KS", "7C", "9D"], ["5H", "6D", "8C", "QS", "10H"], ["4C", "4D", "9S", "JH", "3D", "6S"]];
+    g.players.forEach((p, i) => { p.hand = (handsN[i] || handsN[handsN.length - 1]).map(C); });
+    g.discard = [C("7D")]; g.activeSuit = "D"; g.phase = "play"; g.vulnerable = [];
+    g.pending = { type: null, count: 0 }; g.turn = me;
+    const usedN = new Set(["7D", ...g.players.flatMap((p) => p.hand.map((c) => c.id))]);
+    g.draw = makeDeck().filter((c) => !usedN.has(c.id));
+    return;
+  }
+  if (kind === "eight" || kind === "eightme") {
+    // counter-8 checks: "eight" = you drop an 8 and Madge (holding 8C) faces it; "eightme" = Madge drops an 8 on you.
+    const mine = kind === "eight" ? ["8D", "7H", "KC", "3S", "9C", "QS", "4D"] : ["8S", "7H", "KC", "3S", "9C", "QS", "4D"];
+    const hands8 = [mine, ["8C", "6D", "QS", "10H", "5H"], ["4C", "4D", "KS", "9H", "JH", "3D", "6S"]];
+    g.players.forEach((p, i) => { p.hand = (hands8[i] || hands8[hands8.length - 1]).map(C); });
+    g.discard = [C("7D")]; g.activeSuit = "D"; g.phase = "play"; g.vulnerable = [];
+    g.pending = { type: null, count: 0 };
+    if (kind === "eightme") { g.discard.push(C("8D")); g.pending = { type: "skip", count: 1 }; }
+    g.turn = me;
+    const used8 = new Set([...g.discard.map((c) => c.id), ...g.players.flatMap((p) => p.hand.map((c) => c.id))]);
+    g.draw = makeDeck().filter((c) => !used8.has(c.id));
     return;
   }
   const hands = kind === "ace"
@@ -401,7 +427,8 @@ wss.on("connection", (ws) => {
         // Ace face-scroller: the suit chosen on the Ace arrives with the play, so no suit popup is needed.
         if (r.ok && g.phase === "suit" && g.awaitingSuit === gi && typeof m.suit === "string" && SUITS.includes(m.suit)) chooseSuit(g, gi, m.suit);
         break;
-      case "pickup": r = pickUp(g, gi); break;
+      case "pickup": r = pickUp(g, gi); break; // facing an 8 this becomes a miss-a-turn (no card drawn)
+      case "miss": r = missTurn(g, gi); break;
       case "suit": r = chooseSuit(g, gi, String(m.suit)); break;
       case "lastcard": r = callLastCard(g, gi); break;
       case "catch": r = catchLastCard(g, gi, Number.isInteger(m.target) ? m.target : null); break;
