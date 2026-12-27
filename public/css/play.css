@@ -823,3 +823,31 @@ button{font-family:inherit}
 .dragCue.hot{color:#fff;border-color:rgba(255,226,140,.8);box-shadow:0 0 16px rgba(255,210,63,.6)}
 #topCard.dropGlow{box-shadow:0 0 0 4px rgba(125,255,107,.75),0 0 28px rgba(125,255,107,.8)}
 .hand.leftGlow::before{content:"";position:absolute;left:0;top:-10px;bottom:0;width:28%;border-radius:18px 0 0 0;background:linear-gradient(90deg,rgba(255,226,140,.28),rgba(255,226,140,0));box-shadow:inset 4px 0 0 rgba(255,226,140,.7);pointer-events:none;z-index:2}
+
+/* ---- counter-8 fix: DRAW deck stays clean + dimmed while facing an 8; hint pill can never stretch the pile columns ---- */
+#drawPile.skipDim{opacity:.55;filter:saturate(.55) brightness(.85);box-shadow:0 6px 12px rgba(0,0,0,.45);cursor:default}
+#drawPile.skipDim .deckPick{display:none !important}
+#drawPile.skipDim:active{transform:none}
+.pileSlot > .deckNudge{max-width:88px;white-space:normal;box-sizing:border-box;text-align:center}
+
+
+/* ---- bigger, wider rounded pub card table (Gavin, 27 Dec 2026: "Can we make the table bigger" / "I like the bottom clear as is" / "But yea round table") ---- */
+/* wider edge-to-edge + a little room upward; the lift zone and action bar stay put so the clear gap above the tucked hand is unchanged */
+.felt{margin-left:2px;margin-right:2px;margin-top:1px}
+.opponents{padding-top:6px}
+.felt::before{border-radius:34% / 15%;border-width:5px;
+  box-shadow:inset 0 0 36px rgba(0,0,0,.55),0 0 0 2px #c98a3a,0 0 0 5px #5a2f0e,0 10px 22px rgba(0,0,0,.5)}
+.pileSlot > .card{width:100px;height:141px;border-radius:11px}
+.pileSlot > .card .r,.pileSlot > .card .r2{font-size:29px}
+.pileSlot > .card .s{font-size:22px;top:34px}
+.pileSlot > .card .big{font-size:58px}
+.felt{gap:26px}
+.feltMark .fmBj{font-size:42px}
+@media (max-height:700px){
+  .felt{padding-top:14px}
+  .pileSlot > .card{width:86px;height:118px}
+  .pileSlot > .card .r,.pileSlot > .card .r2{font-size:25px}
+  .pileSlot > .card .s{font-size:19px;top:28px}
+  .pileSlot > .card .big{font-size:47px}
+  .feltMark .fmBj{font-size:32px}
+}

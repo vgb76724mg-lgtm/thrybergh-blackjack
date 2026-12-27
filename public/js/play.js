@@ -1,7 +1,7 @@
 // UK Black Jack — phone client (Arcades on Acid, JS47).
 import {
   SUITS, SUIT_NAMES, SUIT_SYMBOLS, RANKS, isReservedName, cleanName,
-} from "/shared/engine.js?v=c8ace1";
+} from "/shared/engine.js?v=round1";
 
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -410,7 +410,7 @@ function skipNudgeCopy() {
 }
 let missGlistenTimer = null;
 function glistenMissTurn() {
-  for (const el of [$("missBtn"), $("drawPile")]) {
+  for (const el of [$("missBtn")]) { // counter-8: only the MISS TURN button glistens, never the DRAW deck
     if (!el) continue;
     el.classList.remove("missGlisten");
     void el.offsetWidth;
@@ -591,7 +591,7 @@ function applyPossibilities() {
   const deck = $("drawPile");
   if (!ids.size) {
     document.querySelectorAll("#hand .card.possHint").forEach((el) => el.classList.remove("possHint"));
-    if (deck) deck.classList.add("pickNudgeStrong");
+    if (deck && !skipLive()) deck.classList.add("pickNudgeStrong");
     return;
   }
   if (deck) deck.classList.remove("pickNudgeStrong");
@@ -613,6 +613,7 @@ function stopNudge() {
 function showNudgeNow() {
   if (!game || !game.canPlay || game.phase !== "play") return;
   const deck = $("drawPile");
+  if (skipLive()) { hideNudgeVisual(); return; } // counter-8: no pill/glow on the DRAW deck; the status line + MISS TURN button say it
   if (deck) {
     deck.classList.remove("pickNudge");
     void deck.offsetWidth;
@@ -756,10 +757,14 @@ document.addEventListener("pointerup", (e) => {
 function doPickUp() {
   if (!game || !game.canPlay) return;
   notePlayerActed(); stopNudge(); knock();
-  if (skipLive()) { SFX.skip(); selected = []; send({ type: "miss" }); return; } // facing an 8: miss the go, no card drawn
+  if (skipLive()) return; // facing an 8: the DRAW deck does nothing — only the MISS TURN button misses the go
   SFX.draw(); selected = []; send({ type: "pickup" });
 }
-function doMissTurn() { if (!skipLive()) return; doPickUp(); }
+function doMissTurn() {
+  if (!skipLive()) return;
+  notePlayerActed(); stopNudge(); knock();
+  SFX.skip(); selected = []; send({ type: "miss" }); // facing an 8: miss the go, no card drawn
+}
 if ($("missBtn")) $("missBtn").onclick = doMissTurn;
 $("drawPile").onclick = doPickUp;
 $("lastBtn").onclick = () => { notePlayerActed(); knock(); send({ type: "lastcard" }); SFX.tick(); };
@@ -1864,23 +1869,29 @@ function updateControls() {
   const skip = myTurn && g.pending.type === "skip" && g.pending.count > 0;
   const pen = myTurn && g.pending.count > 0 && !skip;
   const stuck = myTurn && !pen && !skip && g.playable.length === 0;
-  const ready = myTurn && !pen && !stuck;
+  const ready = myTurn && !pen && !stuck && !skip;
   deck.classList.toggle("lit", false);
   deck.classList.toggle("pickReady", ready);
   deck.classList.toggle("pickStuck", stuck);
   deck.classList.toggle("pickPen2", pen && g.pending.type !== "black");
   deck.classList.toggle("pickPenBlack", pen && g.pending.type === "black");
-  deck.classList.toggle("canPick", !!myTurn);
-  deck.classList.toggle("pickSkip", !!skip);
-  deck.setAttribute("aria-disabled", myTurn ? "false" : "true");
+  deck.classList.toggle("canPick", !!myTurn && !skip);
+  deck.classList.toggle("pickSkip", false);
+  deck.classList.toggle("skipDim", !!skip);
+  if (skip) {
+    deck.classList.remove("pickNudge", "pickNudgeStrong", "missGlisten");
+    const dn = $("deckNudge");
+    if (dn) { dn.textContent = ""; dn.classList.add("hidden"); }
+  }
+  deck.setAttribute("aria-disabled", myTurn && !skip ? "false" : "true");
   if (cue) {
-    if (skip) cue.innerHTML = "MISS<br>TURN";
+    if (skip) cue.textContent = "";
     else if (pen) cue.textContent = "PICK UP +" + g.pending.count;
     else if (stuck) cue.innerHTML = "TAP TO<br>PICK UP";
     else if (ready) cue.textContent = "PICK UP";
     else cue.textContent = "";
   }
-  if (skip) deck.setAttribute("aria-label", "Miss your turn");
+  if (skip) deck.setAttribute("aria-label", "Draw deck — use MISS TURN to miss your turn");
   else if (pen) deck.setAttribute("aria-label", "Pick up card, plus " + g.pending.count);
   else deck.setAttribute("aria-label", "Pick up card");
 
@@ -1904,7 +1915,12 @@ function updateControls() {
     st.classList.add("your");
     if (g.pending.type === "two") txt = "Stack a 2 or tap PICK UP +" + g.pending.count;
     else if (g.pending.type === "black") txt = "Black Jack! Stack a black Jack, red Jack cancels, or tap PICK UP +" + g.pending.count;
-    else if (g.pending.type === "skip") txt = (g.playable.length ? "8! Play an 8 to pass it on" : "8! Miss a turn") + (g.pending.count > 1 ? " · " + g.pending.count + " misses stacked" : "") + " or tap MISS TURN";
+    else if (g.pending.type === "skip") {
+      const n8 = g.pending.count;
+      if (!g.playable.length) txt = "8! Miss a turn — tap MISS TURN";
+      else if (n8 > 1) txt = "8×" + n8 + "! Play an 8 to pass on, or tap MISS TURN";
+      else txt = "8! Play an 8 to pass it on — or tap MISS TURN";
+    }
     else if (g.playable.length === 0) txt = "Your turn · nothing fits · PICK UP";
     else if (selected.length && !selectionLegal()) txt = "Doesn't match · pick a glowing card";
     else txt = "Your turn";
