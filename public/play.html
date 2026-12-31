@@ -4,6 +4,9 @@
 <title>Thrybergh Blackjack — Arcades on Acid</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/play.css?v=aura7">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<!-- og-preview-js47 -->
+<meta property="og:type" content="website"><meta property="og:site_name" content="Arcades on Acid"><meta property="og:title" content="Thrybergh Blackjack · Arcades on Acid"><meta property="og:description" content="7-card pub card game with friends — free play."><meta property="og:url" content="https://thrybergh-blackjack.onrender.com/play"><meta property="og:image" content="https://thrybergh-blackjack.onrender.com/og-blackjack.jpg"><meta property="og:image:secure_url" content="https://thrybergh-blackjack.onrender.com/og-blackjack.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Thrybergh Blackjack · Arcades on Acid"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Thrybergh Blackjack · Arcades on Acid"><meta name="twitter:description" content="7-card pub card game with friends — free play."><meta name="twitter:image" content="https://thrybergh-blackjack.onrender.com/og-blackjack.jpg"><link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png"><link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png">
 </head>
 <body>
 <label id="hapLbl" aria-hidden="true" style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;overflow:hidden;pointer-events:none"><input id="hapSw" type="checkbox" switch tabindex="-1"></label>
@@ -32,6 +35,7 @@
     <div class="roomLabel">ROOM CODE</div>
     <div id="roomCode" class="roomCode" data-testid="room-code">----</div>
     <img id="roomQr" class="roomQr" alt="QR code to join this room">
+    <button type="button" id="roomSendLinkBtn" data-testid="menu-txt-friend" style="display:flex;align-items:center;justify-content:center;width:min(300px,90%);min-height:50px;margin:10px auto 2px;border-radius:14px;border:2px solid #7cf06b;background:#0d4d2b;color:#fff;font-weight:900;font-size:18px;cursor:pointer;touch-action:manipulation">💬 Send link to a friend</button>
     <div class="hint">Friends: scan the QR or enter the code on their phone</div>
     <div id="roomPlayers" class="roomPlayers"></div>
     <div id="stakeBox" class="stakeBox" data-testid="stake-box">
@@ -188,6 +192,9 @@
 
 <div id="toast" class="toast hidden"></div>
 <div id="penaltyNudge" class="penaltyNudge hidden" role="status" aria-live="polite" data-testid="penalty-nudge"></div>
+<script src="/js/aoaVenue.js?v=vn1" data-game="blackjack"></script>
+<script src="/js/aoaReconnect.js?v=rc1" data-game="blackjack"></script>
+<script src="/js/aoaWaiting.js?v=wait1"></script>
 <script src="/js/aoaWelcome.js?v=round1"></script>
 <script src="/sfx/aoaSfx.js?v=aura6"></script>
 <link rel="stylesheet" href="/css/bjPickupNudge.css?v=pickup1">
@@ -197,6 +204,7 @@
 <script src="/js/bjPickupNudge.js?v=pickup1"></script>
 <script src="/js/aoaContact.js?v=ctc3"></script>
 <script src="/js/aoaFriendPop.js?v=pqr1"></script>
+<script src="/js/aoaRoomNearNames.js?v=rnn1"></script>
 <script src="/js/aoaSharedWallet.js?v=sw13"></script>
 <script src="/js/aoaWalletCode.js?v=wc3"></script>
 
@@ -206,4 +214,7 @@
 <script src="/js/bjAutoSort.js?v=sort1"></script>
 <script src="/js/bjTurnCurve.js?v=curve1"></script>
 <script src="/js/aoaTraffic.js?v=pm1" data-game="blackjack" defer></script>
+<script src="/js/aoaAtmosphere.js?v=atmo1" data-game="blackjack"></script>
+<script src="/js/aoaPutOnTv.js?v=ptv2" data-game="blackjack"></script>
+<script src="/js/aoaTvHelp.js?v=tvh1" data-game="blackjack"></script>
 </body></html>
