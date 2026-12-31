@@ -138,6 +138,8 @@ function lobbyView(room, p) {
     roundId: room.roundId,
     roundStake: room.roundStake,
     tvHosted: !!room.tvHosted,
+    midJoinWait: room.midJoinWait !== false,
+    waiting: (room.waiters || []).map((w) => ({ name: w.name })),
     stakeRaise: room.stakeRaise || 0,
     players: room.players.map((q) => ({ id: q.id, name: q.name, avatar: q.avatar, isBot: q.isBot, connected: q.connected })),
   };
@@ -154,7 +156,24 @@ function tvPayload(room) {
   return out;
 }
 function send(ws, obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+// Waiting screen (item 8, JS47): mid-game joiners wait here until the current game ends, then sit down for the next one.
+function seatWaiters(room) {
+  if (!room.waiters || !room.waiters.length) return;
+  if (room.phase === "play" && room.game && room.game.phase !== "over") return;
+  const list = room.waiters.splice(0);
+  for (const w of list) {
+    if (!w.ws || w.ws.readyState !== 1) continue;
+    if (room.players.filter((q) => !q.isBot).length >= 7) { send(w.ws, { type: "error", message: "Room is full" }); continue; }
+    let name = w.name;
+    if (room.players.some((q) => q.name.toLowerCase() === name.toLowerCase())) name = name.slice(0, 14) + " " + (room.players.length + 1);
+    const me = addHuman(room, name, w.owner); me.ws = w.ws;
+    w.ws.aoaRoom = room; w.ws.aoaMe = me;
+    send(w.ws, { type: "joined", code: room.code, token: me.token, id: me.id, name: me.name });
+  }
+}
 function broadcast(room) {
+  seatWaiters(room);
+  if (room.waiters) for (const w of room.waiters) send(w.ws, { type: "aoaWaiting", code: room.code, players: room.players.map((q) => ({ name: q.name, avatar: q.avatar, isBot: q.isBot })) });
   room.players.forEach((p) => {
     if (!p.ws) return;
     const msg = { type: "state", lobby: lobbyView(room, p) };
@@ -308,6 +327,8 @@ wss.on("connection", (ws) => {
   const err = (m) => send(ws, { type: "error", message: m });
   ws.on("message", (raw) => {
     let m; try { m = JSON.parse(String(raw)); } catch { return; }
+    if (!me && ws.aoaMe) { room = ws.aoaRoom; me = ws.aoaMe; }
+    if (ws.aoaWaitingRoom && m.type === "leave") { const wr = ws.aoaWaitingRoom; wr.waiters = (wr.waiters || []).filter((w) => w.ws !== ws); ws.aoaWaitingRoom = null; }
     const owner = m.owner === true || m.pin === OWNER_PIN;
     if (m.type === "tvHost" || m.type === "tvWatch") {
       ws.isTv = true;
@@ -346,6 +367,14 @@ wss.on("connection", (ws) => {
         // They take over a house bot's seat and its cards, so the hand carries on undisturbed. With no bot left,
         // they sit down straight away and are dealt in from the next hand.
         if (r.phase !== "lobby") {
+          if (r.midJoinWait !== false) {
+            if (r.players.filter((p) => !p.isBot).length + (r.waiters || []).length >= 7) return err("Room is full");
+            r.waiters = r.waiters || [];
+            r.waiters.push({ ws, name, owner: !!owner });
+            ws.aoaWaitingRoom = r;
+            send(ws, { type: "aoaWaiting", code: r.code, players: r.players.map((q) => ({ name: q.name, avatar: q.avatar, isBot: q.isBot })) });
+            return;
+          }
           if (r.players.filter((p) => !p.isBot).length >= 7) return err("Room is full");
           if (r.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) name = name.slice(0, 14) + " " + (r.players.length + 1);
           const bot = r.game && r.game.phase !== "over" ? r.players.find((p) => p.isBot) : null;
@@ -485,6 +514,12 @@ wss.on("connection", (ws) => {
       case "suit": r = chooseSuit(g, gi, String(m.suit)); break;
       case "lastcard": r = callLastCard(g, gi); break;
       case "catch": r = catchLastCard(g, gi, Number.isInteger(m.target) ? m.target : null); break;
+      case "midJoinWait": {
+        if (String(m.pin || "") !== OWNER_PIN) return err("Wrong PIN");
+        room.midJoinWait = m.wait !== false;
+        send(ws, { type: "midJoinWaitResult", ok: true, wait: room.midJoinWait });
+        broadcast(room); return;
+      }
       case "owner": {
         if (m.pin !== OWNER_PIN) return err("Wrong PIN");
         me.owner = true;
