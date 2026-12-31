@@ -285,6 +285,13 @@ app.use("/shared", express.static(path.join(ROOT, "shared")));
 app.get("/", (_q, res) => res.redirect(302, "/play"));
 app.get("/play", (_q, res) => res.sendFile(path.join(ROOT, "public", "play.html")));
 app.get("/tv", (_q, res) => res.sendFile(path.join(ROOT, "public", "tv.html")));
+
+// Hello TV (item 10 fold-in, JS47): public list of room codes currently open, for the Hub "Live TV game on right now" shortcut.
+app.get("/api/live-tv", (_req, res) => {
+  let codes = [];
+  try { codes = [...rooms.keys()].map(String); } catch { codes = []; }
+  res.set("Cache-Control", "no-store").json({ rooms: codes });
+});
 app.get("/api/info", (_q, res) => res.json({ game: "UK Black Jack", credit: "JS47", lan: lanAddresses(), rooms: rooms.size }));
 app.get("/qr.svg", (req, res) => {
   const text = String(req.query.text || "").slice(0, 200);
