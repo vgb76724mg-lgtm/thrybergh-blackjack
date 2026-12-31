@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
+import { installVenueWs } from "./aoaVenueSide.js";
 import { qrSvgPath } from "../shared/qr.js";
 import {
   makeDeck, createGame, deal, playCards, pickUp, missTurn, chooseSuit, callLastCard, catchLastCard, botAction,
@@ -591,4 +592,5 @@ wss.on("connection", (ws) => {
   });
 });
 
+installVenueWs(wss, app, "blackjack");
 server.listen(PORT, () => console.log("UK Black Jack (phone) on http://localhost:" + PORT + "/play"));
