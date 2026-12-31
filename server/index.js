@@ -1,3 +1,4 @@
+import { mountTraffic } from "./aoaTrafficRelay.js"; // anonymous Players & Traffic relay (JS47)
 // UK Black Jack — local phone-first server (Arcades on Acid, JS47). Express + ws rooms.
 import express from "express";
 import http from "node:http";
@@ -305,6 +306,18 @@ app.use("/shared", express.static(path.join(ROOT, "shared")));
 app.get("/", (_q, res) => res.redirect(302, "/play"));
 app.get("/play", (_q, res) => res.sendFile(path.join(ROOT, "public", "play.html")));
 app.get("/tv", (_q, res) => res.sendFile(path.join(ROOT, "public", "tv.html")));
+// PLAYERS & TRAFFIC (JS47): light anonymous room snapshot; counts only, no names or wallet ids.
+{
+  const pmSeen = new Map();
+  mountTraffic(app, "blackjack", () => [...rooms.values()].map((room) => {
+    const k = pmSeen.get(room.code) || { finished: 0, st: "" };
+    if (room.phase === "over" && k.st !== "over") k.finished++;
+    k.st = room.phase; pmSeen.set(room.code, k);
+    const humans = room.players.filter((p) => !p.isBot && p.connected !== false).length;
+    return { code: room.code, players: humans, tvs: room.tvs ? room.tvs.size : 0, started: room.roundNo || 0, finished: Math.max(0, (room.roundNo || 0) - (room.phase === "over" || room.phase === "lobby" ? 0 : 1)), state: room.phase === "play" ? "playing" : "idle", venue: room.venueName || room.venue || "" };
+  }));
+}
+
 app.get("/api/info", (_q, res) => res.json({ game: "UK Black Jack", credit: "JS47", lan: lanAddresses(), rooms: rooms.size }));
 app.get("/qr.svg", (req, res) => {
   const text = String(req.query.text || "").slice(0, 200);
