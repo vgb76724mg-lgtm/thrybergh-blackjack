@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { qrSvgPath } from "../shared/qr.js";
+import { aoaHouseReport } from "./aoaHouseBank.js"; // House Bank reporter (JS47)
 import {
   makeDeck, createGame, deal, playCards, pickUp, missTurn, chooseSuit, callLastCard, catchLastCard, botAction,
   viewFor, cleanName, nameAllowed, isReservedName, clampSettings, DEFAULT_SETTINGS,
@@ -154,7 +155,26 @@ function tvPayload(room) {
   return out;
 }
 function send(ws, obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+// HOUSE BANK (JS47): when a round ends, report the humans' stakes and what humans were paid.
+// House side = the House Players (bots). Human winner: staked = humans' stakes + human auto-sort fees, paid out = the pot.
+// House Player winner: paid out = 0. Rounds with no human at the table are not counted.
+function hbRoundOver(room) {
+  const g = room && room.game;
+  if (!g || g.phase !== "over" || g.winner == null || !room.roundId || room.hbReported === room.roundId) return;
+  room.hbReported = room.roundId;
+  const stake = Math.round(Number(room.roundStake) || 0);
+  const humans = room.players.filter((p) => !p.isBot);
+  if (!humans.length) return;
+  const paid = room.autoSortPaid || {};
+  let staked = stake * humans.length;
+  for (const p of humans) staked += Math.round(Number(paid[p.id]) || 0);
+  const w = g.players[g.winner];
+  const pot = Math.round(Number(room.pot) || 0);
+  const payout = w && !w.isBot ? pot : 0;
+  aoaHouseReport("blackjack", room.code, staked, payout);
+}
 function broadcast(room) {
+  try { hbRoundOver(room); } catch {}
   room.players.forEach((p) => {
     if (!p.ws) return;
     const msg = { type: "state", lobby: lobbyView(room, p) };
