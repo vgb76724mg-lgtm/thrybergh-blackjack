@@ -122,3 +122,37 @@ test("ace: playing an Ace (single or multi) waits for the suit pick", () => {
   assert.equal(g.phase, "suit");
   assert.equal(g.awaitingSuit, 0);
 });
+
+test("8: 2 players, human plays one 8, bot misses, the skip is consumed and J♣ can be played on 8♣", () => {
+  const g = rig({ hands: [["8C", "JC", "4H", "10H", "6H", "JH"], ["3H", "4S", "9D"]], top: "7C" });
+  assert.equal(playCards(g, 0, ["8C"]).ok, true);
+  assert.equal(g.turn, 1);
+  assert.deepEqual(g.pending, { type: "skip", count: 1 });
+  assert.deepEqual(botAction(g, 1), { type: "miss" });
+  assert.equal(missTurn(g, 1).ok, true);
+  assert.equal(g.turn, 0);
+  assert.equal(g.discard[g.discard.length - 1].id, "8C");
+  assert.deepEqual(g.pending, { type: null, count: 0 });
+  assert.ok(viewFor(g, 0).playable.includes("JC"));
+  assert.equal(playCards(g, 0, ["JC"]).ok, true);
+  assert.equal(g.discard[g.discard.length - 1].id, "JC");
+});
+
+test("8: a consumed miss stays consumed in the view a reconnect would receive", () => {
+  const g = rig({ hands: [["8C", "JC", "4H"], ["3H", "4S"]], top: "7C" });
+  playCards(g, 0, ["8C"]);
+  missTurn(g, 1);
+  const restored = JSON.parse(JSON.stringify(viewFor(g, 0)));
+  assert.deepEqual(restored.pending, { type: null, count: 0 });
+  assert.ok(restored.playable.includes("JC"));
+  assert.equal(restored.canPlay, true);
+});
+
+test("8: the player who played a single 8 is not made to miss it after the next player misses", () => {
+  const g = rig({ hands: [["8D", "KC", "3C"], ["4H", "5H"], ["6D", "7S"]], top: "7D" });
+  playCards(g, 0, ["8D"]);
+  missTurn(g, 1);
+  assert.equal(g.turn, 2);
+  assert.deepEqual(g.pending, { type: null, count: 0 });
+  assert.ok(viewFor(g, 2).playable.includes("6D"));
+});

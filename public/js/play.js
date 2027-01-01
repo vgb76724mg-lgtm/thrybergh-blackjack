@@ -1891,7 +1891,9 @@ function updateControls() {
   play.disabled = !selectionLegal();
   play.textContent = selected.length > 1 ? "PLAY " + selected.length : "PLAY";
   if (myTurn && g.pending && g.pending.count > 0 && !selectionLegal()) {
-    play.textContent = g.pending.type === "black" ? "STACK A JACK" : g.pending.type === "skip" ? "PLAY AN 8" : "STACK A 2";
+    // Only offer a counter label when that counter is actually in hand (PLAY AN 8 with no 8 is not a valid option).
+    if (g.pending.type === "skip") play.textContent = (g.playable || []).length ? "PLAY AN 8" : "PLAY";
+    else play.textContent = g.pending.type === "black" ? "STACK A JACK" : "STACK A 2";
   }
   const miss = $("missBtn");
   if (miss) miss.classList.toggle("hidden", !skipLive());
