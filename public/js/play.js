@@ -1957,7 +1957,7 @@ function updateControls() {
     else if (g.playable.length === 0) txt = "Your turn · nothing fits · PICK UP";
     else if (selected.length && !selectionLegal()) txt = "Doesn't match · pick a glowing card";
     else txt = "Your turn";
-  } else { txt = g.players[g.turn].name + "'s turn…"; if (g.pending && g.pending.type === "skip" && g.pending.count > 0) txt = g.players[g.turn].name + " faces an 8…"; }
+  } else { txt = g.players[g.turn].name + "'s turn…"; if (g.pending && g.pending.type === "skip" && g.pending.count > 0) txt = g.pending.count > 1 ? g.players[g.turn].name + " faces " + g.pending.count + " misses…" : g.players[g.turn].name + " faces an 8…"; }
   if (!myTurn) st.classList.remove("your");
   st.textContent = txt;
   if (vulnMe && g.settings.lastCardPenalty && g.phase !== "over") st.textContent = (myTurn ? "" : txt + " · ") + "Call LAST CARD before your turn comes back!";
@@ -2106,6 +2106,12 @@ function playCalloutText(e, g) {
   const pen = e.pending;
   if (rank === "2" && pen && pen.count) return who + " stacked " + labels + " (+" + pen.count + "!)";
   if (rank === "J" && pen && pen.type === "black" && pen.count) return who + " played Black Jack " + labels + " (+" + pen.count + "!)";
+  if (rank === "8" && pen && pen.type === "skip" && pen.count > 1) {
+    const n = g.players.length;
+    const next = g.players[(e.idx + 1) % n];
+    if (n === 2 && next) return who + " played " + labels + " · " + next.name + " misses " + pen.count + " turns";
+    return who + " played " + labels + " · " + pen.count + " misses go round, not back to " + who;
+  }
   return who + " played " + labels;
 }
 
@@ -2135,10 +2141,10 @@ function handleEvents(g) {
       const rank = last.slice(0, -1);
       if (rank === "2" && e.pending) { flash("+" + e.pending.count); if (!lapVoiced) speak("Pick up " + e.pending.count + "!"); }
       if (rank === "J" && e.pending && e.pending.type === "black") { flash("BLACK JACK! +" + e.pending.count); if (window.BjLaps) window.BjLaps.softKnock(1); else SFX.siren(); if (!lapVoiced) speak("Pick up " + (e.pending.count === 7 ? "seven" : e.pending.count) + "!"); }
-      if (rank === "8" && e.pending && e.pending.type === "skip") { flash(e.pending.count > 1 ? "MISS A GO ×" + e.pending.count : "MISS A GO!"); SFX.skip(); if (!lapVoiced) speak("Miss a turn!"); }
+      if (rank === "8" && e.pending && e.pending.type === "skip") { flash(e.pending.count > 1 ? "MISS A GO ×" + e.pending.count : "MISS A GO!"); SFX.skip(); if (!lapVoiced) { const nn = g.players.length; const nx = g.players[(e.idx + 1) % nn]; speak(e.pending.count > 1 && nn === 2 && nx ? nx.name + " misses " + e.pending.count + " turns" : "Miss a turn!"); } }
     } else if (e.type === "cancel") { flash("CANCELLED!"); speak("Cancelled!"); }
     else if (e.type === "skip") { flash("SKIPPED!"); SFX.skip(); if (!lapVoiced) speak("Miss a turn!"); }
-    else if (e.type === "miss") { flash("MISSED A GO!"); if (!lapVoiced && e.idx === g.you) speak("Missed a turn!"); showActionCallout((who || "Player") + " missed a go" + (e.left > 0 ? " · " + e.left + " still to miss" : "")); markActed(e.idx); }
+    else if (e.type === "miss") { flash("MISSED A GO!"); if (!lapVoiced && e.idx === g.you) speak("Missed a turn!"); showActionCallout((who || "Player") + " missed a go" + (e.left > 0 ? " · " + e.left + " more to miss" : "")); markActed(e.idx); }
     else if (e.type === "suit") { flash(SUIT_SYMBOLS[e.suit] + " " + SUIT_NAMES[e.suit].toUpperCase()); speak(SUIT_NAMES[e.suit] + "!"); showActionCallout((who || "Player") + " changed suit to " + SUIT_SYMBOLS[e.suit]); markActed(e.idx); }
     else if (e.type === "pickup") { if (e.idx === g.you && window.CardSfx) { /* own pick-up already sounded on tap */ } else if (!(window.CardSfx && window.CardSfx.pickup(e.count))) SFX.draw(); if ((e.stack || (e.count || 0) >= 2) && !lapVoiced) aoaPenalty(); if (e.stack >= 7) flash(who + " +" + e.count); showActionCallout((who || "Player") + " picked up " + e.count); markActed(e.idx); }
     else if (e.type === "lastcard") { flash("LAST CARD!"); if (!lapVoiced) speak("Last card!"); if (!window.BjLaps) SFX.tick(); }

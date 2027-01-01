@@ -1035,3 +1035,6 @@ body.auraOff #hand .card.dim{filter:brightness(.6) saturate(.7)}
 #hand.myTurnAura .card.playable{
   box-shadow:0 0 0 1px rgba(150,240,175,.5),0 0 4px rgba(110,240,150,.22),0 -4px 12px rgba(0,0,0,.45);
 }
+
+/* stacked-8 callouts: wrap instead of clipping on a phone */
+.actionCallout{white-space:normal;line-height:1.2;max-width:calc(100% - 28px)}

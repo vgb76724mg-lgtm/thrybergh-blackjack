@@ -256,7 +256,7 @@ function resolveReturnedLastCard(g, depth = 0) {
   } else {
     if (g.pending.type === "skip" && g.pending.count > 0) {
       const left = g.pending.count - 1;
-      g.pending = left > 0 ? { type: "skip", count: left } : { type: null, count: 0 };
+      g.pending = left > 0 ? { type: "skip", count: left, by: g.pending.by } : { type: null, count: 0 };
     }
     got = drawCards(g, idx, 2);
   }
@@ -294,7 +294,14 @@ function checkWin(g, idx) {
  *  they leave a pending skip that the next player can counter with an 8 or accept via missTurn.) */
 function advance(g, finishedIdx, depth = 0) {
   if (g.phase === "over") return;
-  g.turn = nextIdx(g, finishedIdx, 1);
+  let next = nextIdx(g, finishedIdx, 1);
+  // Stacked 8s (Gavin, 1 Jan 2027): remaining misses go to the following players in turn order,
+  // but never land on the player who laid the 8s. In 2 players the opponent absorbs them all.
+  if (g.pending.type === "skip" && g.pending.count > 0 && Number.isInteger(g.pending.by) && next === g.pending.by && g.players.length > 1) {
+    ev(g, "skipover", { idx: next });
+    next = nextIdx(g, next, 1);
+  }
+  g.turn = next;
   g.turnNo++;
   resolveReturnedLastCard(g, depth);
 }
@@ -325,7 +332,8 @@ function afterPlay(g, idx, cards) {
     }
   } else if (rank === "8") {
     // Counter-8 stacking: each 8 adds one miss-a-turn; the next player faces it and may counter with 8s.
-    g.pending = { type: "skip", count: (g.pending.type === "skip" ? g.pending.count : 0) + n };
+    // The player who laid these 8s (or countered with them) is the layer: leftover misses skip over them.
+    g.pending = { type: "skip", count: (g.pending.type === "skip" ? g.pending.count : 0) + n, by: idx };
   } else {
     g.pending = { type: null, count: 0 };
   }
@@ -373,7 +381,7 @@ export function missTurn(g, idx) {
   if (idx !== g.turn) return { ok: false, error: "Not your turn" };
   if (g.pending.type !== "skip" || !(g.pending.count > 0)) return { ok: false, error: "No miss-a-turn to take" };
   const left = g.pending.count - 1;
-  g.pending = left > 0 ? { type: "skip", count: left } : { type: null, count: 0 };
+  g.pending = left > 0 ? { type: "skip", count: left, by: g.pending.by } : { type: null, count: 0 };
   ev(g, "miss", { idx, left });
   advance(g, idx);
   return { ok: true, missed: true, left };

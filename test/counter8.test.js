@@ -22,7 +22,7 @@ test("counter-8: a single 8 passes the turn to the next player with one pending 
   const g = rig({ hands: [["8D", "KC"], ["3H", "8H", "4H"], ["5S", "6S"]], top: "7D" });
   assert.equal(playCards(g, 0, ["8D"]).ok, true);
   assert.equal(g.turn, 1);
-  assert.deepEqual(g.pending, { type: "skip", count: 1 });
+  assert.equal(g.pending.type, "skip"); assert.equal(g.pending.count, 1);
   // only 8s are playable while facing an 8 (no Ace escape, no suit/rank match)
   assert.deepEqual(viewFor(g, 1).playable, ["8H"]);
   const bad = playCards(g, 1, ["3H"]);
@@ -35,7 +35,7 @@ test("counter-8: countering an 8 with an 8 keeps you in and passes the miss on (
   playCards(g, 0, ["8D"]);
   assert.equal(playCards(g, 1, ["8H"]).ok, true);
   assert.equal(g.turn, 2);
-  assert.deepEqual(g.pending, { type: "skip", count: 2 });
+  assert.equal(g.pending.type, "skip"); assert.equal(g.pending.count, 2);
   assert.equal(g.players[1].hand.length, 2);
 });
 
@@ -43,13 +43,13 @@ test("counter-8: double 8 = two misses; accepting one passes the remaining miss 
   const g = rig({ hands: [["8D", "8S", "KC"], ["3H", "4H"], ["5S", "6S"], ["9C", "9D"]], top: "7D" });
   playCards(g, 0, ["8D", "8S"]);
   assert.equal(g.turn, 1);
-  assert.deepEqual(g.pending, { type: "skip", count: 2 });
+  assert.equal(g.pending.type, "skip"); assert.equal(g.pending.count, 2);
   const r = pickUp(g, 1); // draw-pile tap accepts the miss
   assert.equal(r.ok, true);
   assert.equal(r.missed, true);
   assert.equal(g.players[1].hand.length, 2);
   assert.equal(g.turn, 2);
-  assert.deepEqual(g.pending, { type: "skip", count: 1 });
+  assert.equal(g.pending.type, "skip"); assert.equal(g.pending.count, 1);
   assert.equal(missTurn(g, 2).ok, true);
   assert.equal(g.players[2].hand.length, 2);
   assert.equal(g.turn, 3);
@@ -71,7 +71,7 @@ test("counter-8: a player facing stacked misses can counter with two 8s", () => 
   assert.deepEqual(viewFor(g, 1).playable.sort(), ["8C", "8H"]);
   playCards(g, 1, ["8H", "8C"]);
   assert.equal(g.turn, 2);
-  assert.deepEqual(g.pending, { type: "skip", count: 4 });
+  assert.equal(g.pending.type, "skip"); assert.equal(g.pending.count, 4);
 });
 
 test("counter-8: bots counter with their 8s, otherwise miss the turn without drawing", () => {
@@ -109,7 +109,7 @@ test("counter-8: 2 players, counter sends the miss back to the player who droppe
   assert.equal(g.turn, 1);
   playCards(g, 1, ["8H"]);
   assert.equal(g.turn, 0);
-  assert.deepEqual(g.pending, { type: "skip", count: 2 });
+  assert.equal(g.pending.type, "skip"); assert.equal(g.pending.count, 2);
 });
 
 test("ace: playing an Ace (single or multi) waits for the suit pick", () => {
@@ -127,7 +127,7 @@ test("8: 2 players, human plays one 8, bot misses, the skip is consumed and J♣
   const g = rig({ hands: [["8C", "JC", "4H", "10H", "6H", "JH"], ["3H", "4S", "9D"]], top: "7C" });
   assert.equal(playCards(g, 0, ["8C"]).ok, true);
   assert.equal(g.turn, 1);
-  assert.deepEqual(g.pending, { type: "skip", count: 1 });
+  assert.equal(g.pending.type, "skip"); assert.equal(g.pending.count, 1);
   assert.deepEqual(botAction(g, 1), { type: "miss" });
   assert.equal(missTurn(g, 1).ok, true);
   assert.equal(g.turn, 0);
@@ -155,4 +155,78 @@ test("8: the player who played a single 8 is not made to miss it after the next 
   assert.equal(g.turn, 2);
   assert.deepEqual(g.pending, { type: null, count: 0 });
   assert.ok(viewFor(g, 2).playable.includes("6D"));
+});
+
+// Gavin, 1 Jan 2027: "Two 8s = Madge misses both, then it's my go." Stacked misses never land on the player who laid the 8s.
+test("stacked 8s: 2 players, two 8s = opponent misses both, then the layer plays", () => {
+  const g = rig({ hands: [["8S", "8C", "JC", "4H", "10H"], ["3H", "4S", "9D"]], top: "7S" });
+  assert.equal(playCards(g, 0, ["8S", "8C"]).ok, true);
+  assert.equal(g.turn, 1);
+  assert.equal(g.pending.count, 2);
+  assert.equal(missTurn(g, 1).ok, true);
+  assert.equal(g.turn, 1, "opponent stays to miss the second stacked turn");
+  assert.equal(g.pending.count, 1);
+  assert.equal(g.players[1].hand.length, 3, "no card drawn for a miss");
+  assert.equal(missTurn(g, 1).ok, true);
+  assert.equal(g.turn, 0);
+  assert.equal(g.pending.type, null);
+  assert.equal(g.discard[g.discard.length - 1].id, "8C");
+  assert.ok(viewFor(g, 0).playable.includes("JC"));
+  assert.equal(playCards(g, 0, ["JC"]).ok, true);
+});
+
+test("stacked 8s: 2 players, opponent may still counter with an 8, which passes the misses back", () => {
+  const g = rig({ hands: [["8S", "8C", "JC", "4H", "10H"], ["8H", "4S", "9D"]], top: "7S" });
+  playCards(g, 0, ["8S", "8C"]);
+  assert.deepEqual(viewFor(g, 1).playable, ["8H"]);
+  assert.equal(playCards(g, 1, ["8H"]).ok, true);
+  assert.equal(g.turn, 0);
+  assert.equal(g.pending.count, 3);
+  assert.equal(g.pending.by, 1);
+  // the original layer now faces the counter and misses; leftover misses skip over the countering player
+  missTurn(g, 0);
+  assert.equal(g.turn, 0);
+  assert.equal(g.pending.count, 2);
+});
+
+test("stacked 8s: 3 players, two 8s = next two players miss one each, layer plays", () => {
+  const g = rig({ hands: [["8S", "8C", "KC", "9C", "10C"], ["3H", "4H"], ["5S", "6D"]], top: "7S" });
+  playCards(g, 0, ["8S", "8C"]);
+  assert.equal(g.turn, 1);
+  missTurn(g, 1);
+  assert.equal(g.turn, 2);
+  assert.equal(g.pending.count, 1);
+  missTurn(g, 2);
+  assert.equal(g.turn, 0);
+  assert.equal(g.pending.type, null);
+  assert.ok(viewFor(g, 0).playable.includes("KC"));
+});
+
+test("stacked 8s: 3 players, three 8s go round and skip over the layer", () => {
+  const g = rig({ hands: [["8S", "8C", "8D", "KD", "9C"], ["3H", "4H"], ["5S", "6D"]], top: "7S" });
+  playCards(g, 0, ["8S", "8C", "8D"]);
+  assert.equal(g.pending.count, 3);
+  missTurn(g, 1);
+  assert.equal(g.turn, 2);
+  missTurn(g, 2);
+  assert.equal(g.turn, 1, "third miss skips over the layer and lands on the next player");
+  assert.equal(g.pending.count, 1);
+  missTurn(g, 1);
+  assert.equal(g.turn, 2);
+  assert.equal(g.pending.type, null);
+});
+
+test("stacked 8s: reconnect mid-stack keeps the layer, so the second miss stays with the opponent", () => {
+  const g = rig({ hands: [["8S", "8C", "JC", "4H", "10H"], ["3H", "4S"]], top: "7S" });
+  playCards(g, 0, ["8S", "8C"]);
+  missTurn(g, 1);
+  const saved = JSON.parse(JSON.stringify(g));
+  assert.equal(saved.pending.by, 0);
+  assert.equal(saved.turn, 1);
+  missTurn(saved, 1);
+  assert.equal(saved.turn, 0);
+  assert.equal(saved.pending.type, null);
+  const v = JSON.parse(JSON.stringify(viewFor(g, 1)));
+  assert.equal(v.pending.by, 0);
+  assert.equal(v.pending.count, 1);
 });

@@ -117,7 +117,7 @@ test("8: next player faces the miss-a-turn and misses it (no card drawn); 2 play
   let g = rig({ hands: [["8D", "KC", "9C"], ["3H", "4H"], ["5S", "6S"]], top: "7D" });
   playCards(g, 0, ["8D"]);
   assert.equal(g.turn, 1);
-  assert.deepEqual(g.pending, { type: "skip", count: 1 });
+  assert.equal(g.pending.type, "skip"); assert.equal(g.pending.count, 1);
   assert.equal(missTurn(g, 1).ok, true);
   assert.equal(g.players[1].hand.length, 2);
   assert.equal(g.turn, 2);
