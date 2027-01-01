@@ -267,10 +267,18 @@ function settleWallet() {
   const rid = game.roundId || lobby.roundId;
   if (!rid) return;
   const stake = Math.round(Number(game.entryStake || lobby.roundStake || lobby.entryStake || 500));
+  try { if (window.__aoaSharedWallet) window.__aoaSharedWallet.tick(); } catch {}
+  let ownerActive = false;
+  try { const aw = safeJSON(localStorage.getItem("aoa_acid_wallet_v1"), null); ownerActive = !!(aw && aw.ownerRecognised && !aw.guestPreview); } catch {}
+  if (ownerActive && window.__aoaSharedWallet && (!window.__aoaSharedWallet.ownerPlaying() || !window.__aoaSharedWallet.ready())) {
+    clearTimeout(settleWallet.retry);
+    settleWallet.retry = setTimeout(() => { settleWallet(); try { render(); } catch {} }, 300);
+    return;
+  }
   if ((game.phase === "play" || game.phase === "suit" || game.phase === "over") && !ledgerHas(PAID_KEY, rid)) {
-    if (walletChips() < stake) {
-      addWallet(2500);
-      toast("+2,500 free fun chips");
+    if (walletChips() < stake && !ownerActive) {
+      if (walletChips() <= 0) addWallet(5000 - walletChips());
+      else { addWallet(5000); }
     }
     addWallet(-stake);
     ledgerMark(PAID_KEY, rid);
@@ -280,6 +288,7 @@ function settleWallet() {
     if (pot > 0) addWallet(pot);
     ledgerMark(CREDIT_KEY, rid);
   }
+  try { if (window.__aoaSharedWallet) window.__aoaSharedWallet.tick(); } catch {}
   if ($("walletTag")) $("walletTag").textContent = "🪙 " + fmtChips(walletChips());
 }
 function paintPot() {
